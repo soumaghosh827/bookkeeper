@@ -1,12 +1,15 @@
 import type { DB } from "../db";
+import { upperRef } from "@shared/format";
 
 export const REF_MAX = 100;
 
-/** Reference as typed: trimmed and capped. */
+/** Reference as typed: trimmed, capped and upper-case. */
 export const cleanRef = (s: unknown): string =>
-  String(s ?? "")
-    .trim()
-    .slice(0, REF_MAX);
+  upperRef(
+    String(s ?? "")
+      .trim()
+      .slice(0, REF_MAX),
+  );
 
 /** Matching form: lower-case, all whitespace removed. */
 export const refKey = (s: unknown): string =>

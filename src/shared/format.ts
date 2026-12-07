@@ -124,6 +124,7 @@ export function rupeesInWords(paise: number): string {
 const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 export const isValidIfsc = (s: string) => IFSC_RE.test(s);
 export const cleanIfsc = (s: string) => s.replace(/\s/g, "").toUpperCase();
+export const upperRef = (s: string) => s.toUpperCase();
 
 /** When the year part of a reference moves to a new year, should the number start again from 1? Set true if your series restarts every year. */
 const RESET_SEQ_ON_NEW_YEAR = true;

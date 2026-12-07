@@ -10,7 +10,7 @@ import {
 import DataGrid, { type GridCol } from "@/components/DataGrid";
 import NameDialog from "@/components/NameDialog";
 import Icon from "@/components/Icon";
-import UndoImportButton from "@/components/UndoImportButton";
+import { useUndoImport } from "@/lib/useUndoImport";
 import CorrectDialog from "@/components/CorrectDialog";
 import MasterMatchPanel from "@/components/MasterMatchPanel";
 import HistoryDialog from "@/components/HistoryDialog";
@@ -46,6 +46,7 @@ export default function MasterScreen({
   onChanged,
   onTxChanged,
   undoKey,
+  onBusyChange,
 }: {
   labels: Labels;
   title: string;
@@ -53,8 +54,12 @@ export default function MasterScreen({
   onChanged: () => void;
   onTxChanged: () => void;
   undoKey: number;
+  onBusyChange?: (busy: boolean) => void; // an import is open
 }) {
   const [mode, setMode] = useState<"grid" | "import">("grid");
+  useEffect(() => {
+    onBusyChange?.(mode === "import");
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const [oneOff, setOneOff] = useState(false);
   const [custom, setCustom] = useState<CustomColumn[]>([]);
   const [form, setForm] = useState(blank());
@@ -63,6 +68,16 @@ export default function MasterScreen({
   const [histRow, setHistRow] = useState<Account | null>(null);
   const first = useRef<HTMLInputElement>(null);
   const { toast, show, hide } = useToast();
+  const [impMenu, setImpMenu] = useState(false);
+  const undo = useUndoImport({
+    refreshKey: undoKey,
+    accountsName: title,
+    onUndone: () => {
+      onChanged();
+      onTxChanged();
+    },
+    toast: show,
+  });
   const { withConfirm, element } = useConfirmFlow();
   const g = useGridData(
     (q) => window.api.accounts.list(q),
@@ -211,6 +226,13 @@ export default function MasterScreen({
   }
   const addWithAction = () => add();
 
+  async function exportXlsx() {
+    const r = await window.api.accounts.exportXlsx(g.query());
+    if (r.ok) show(`Exported ${r.data!.rows.toLocaleString("en-IN")} rows`);
+    else if (r.error !== "Cancelled")
+      show(r.error ?? "Export failed", { tone: "error" });
+  }
+
   if (mode === "import")
     return (
       <ImportPanel
@@ -228,7 +250,7 @@ export default function MasterScreen({
 
   return (
     <>
-      <div className="toolbar">
+      <div className="toolbar tb-grid">
         <h2>{title}</h2>
         <span className="stat">
           <b>{g.total.toLocaleString("en-IN")}</b>{" "}
@@ -258,18 +280,63 @@ export default function MasterScreen({
           />{" "}
           Show one-off accounts
         </label>
-        <UndoImportButton
-          refreshKey={undoKey}
-          accountsName={title}
-          onUndone={() => {
-            onChanged();
-            onTxChanged();
-          }}
-        />
-        <button className="primary" onClick={() => setMode("import")}>
-          Import / Paste…
+        <div className="splitbtn">
+          <button className="tonal" onClick={() => setMode("import")}>
+            <Icon name="import" />
+            Import Excel
+          </button>
+          <button
+            className="tonal caret"
+            title="More import options"
+            aria-label="More import options"
+            aria-haspopup="menu"
+            aria-expanded={impMenu}
+            onClick={() => setImpMenu((o) => !o)}
+          >
+            <Icon name="down" />
+          </button>
+          {impMenu && (
+            <>
+              <div className="popback" onClick={() => setImpMenu(false)} />
+              <div className="popover" role="menu">
+                <button
+                  className="ghost menu-item"
+                  role="menuitem"
+                  disabled={!undo.info || undo.busy}
+                  onClick={() => {
+                    setImpMenu(false);
+                    undo.ask();
+                  }}
+                >
+                  <span>
+                    <Icon name="undo" className="ic-inline" /> Undo last
+                    import…
+                  </span>
+                  <small className="muted">
+                    {undo.info
+                      ? `${undo.info.file_name} · ${undo.when(undo.info.created_at)}`
+                      : "No import to undo"}
+                  </small>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+        <button
+          onClick={exportXlsx}
+          title={
+            g.hasFilters
+              ? "Exports only the rows shown (filters are on)"
+              : oneOff
+                ? "Exports all one-off accounts"
+                : "Exports all accounts"
+          }
+        >
+          <Icon name="export" />
+          Export Excel{g.hasFilters ? " (filtered)" : ""}
         </button>
       </div>
+      {undo.strip}
 
       {!oneOff && (
         <div
@@ -464,6 +531,7 @@ export default function MasterScreen({
       )}
 
       {element}
+      {undo.dialog}
       <Toast t={toast} onClose={hide} />
     </>
   );

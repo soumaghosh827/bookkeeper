@@ -382,6 +382,7 @@ export interface TxImportResult {
   txSkippedExisting: number;
   txSkippedUnconfirmed: number;
   txSkippedLookAlike: number;
+  txSkippedUnverified: number; // rows of long (16+ digit) account numbers nobody confirmed
   refsLinked: number; // references added to existing transactions
   txSkippedMatched: number; // file rows skipped because they matched a saved transaction
 }
@@ -766,6 +767,7 @@ export const PREF_KEYS = [
   "tx_columns",
   "last_template",
   "use_cheque", // "1" = the cheque number field is switched on (per unit)
+  "import_strip_hidden", // id of the import whose "Last import" strip was closed (per unit)
 ] as const;
 export type PrefKey = (typeof PREF_KEYS)[number];
 
@@ -790,6 +792,8 @@ export interface BookkeeperApi {
     list(): Promise<{ units: UnitInfo[]; lastUsedId: string | null }>;
     /** The open unit, or null while locked. */
     current(): Promise<UnitInfo | null>;
+    /** Opens another unit while unlocked (no password needed). */
+    switchTo(id: string): Promise<Result<UnitInfo>>;
     create(
       name: string,
       label?: string,
@@ -818,6 +822,7 @@ export interface BookkeeperApi {
   accounts: {
     search(field: SearchKey, text: string): Promise<Account[]>;
     list(q: GridQuery): Promise<GridPage<Account>>;
+    exportXlsx(q: GridQuery): Promise<Result<{ path: string; rows: number }>>;
     create(a: AccountInput, confirm?: Confirmations): Promise<Result<Account>>;
     update(
       id: string,

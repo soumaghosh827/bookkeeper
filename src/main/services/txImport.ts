@@ -684,10 +684,17 @@ export function commit(db: DB, opts: TxImportOptions): TxImportResult {
       .map((e) => e.account_no),
   );
 
+  const unverifiedSkipped = new Set(
+    p.exceptions
+      .filter((e) => e.kind === "unverified_no" && dec[e.id] !== "import")
+      .map((e) => e.account_no),
+  );
+
   const wanted = (
     t: PlannedTx,
-  ): "yes" | "exists" | "unconfirmed" | "lookalike" => {
-    if (skipAccounts.has(t.account_no)) return "lookalike";
+  ): "yes" | "exists" | "unconfirmed" | "lookalike" | "unverified" => {
+    if (skipAccounts.has(t.account_no))
+      return unverifiedSkipped.has(t.account_no) ? "unverified" : "lookalike";
     if (t.status === "exists") return "exists"; // same saved transaction (shared reference): nothing to add
     for (const id of t.flags) {
       const kind = id.startsWith("zero:") ? "zero_amount" : "high_value";
@@ -722,6 +729,7 @@ export function commit(db: DB, opts: TxImportOptions): TxImportResult {
       skipEx = 0,
       skipUn = 0,
       skipLike = 0,
+      skipUnv = 0,
       linked = 0,
       skipMatch = 0;
 
@@ -781,6 +789,10 @@ export function commit(db: DB, opts: TxImportOptions): TxImportResult {
       }
       if (w === "lookalike") {
         skipLike++;
+        continue;
+      }
+      if (w === "unverified") {
+        skipUnv++;
         continue;
       }
 
@@ -876,6 +888,7 @@ export function commit(db: DB, opts: TxImportOptions): TxImportResult {
       txSkippedExisting: skipEx,
       txSkippedUnconfirmed: skipUn,
       txSkippedLookAlike: skipLike,
+      txSkippedUnverified: skipUnv,
       refsLinked: linked,
       txSkippedMatched: skipMatch,
     };

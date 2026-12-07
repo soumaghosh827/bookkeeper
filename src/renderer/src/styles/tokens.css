@@ -98,6 +98,26 @@
   --icon-size: 16px;
   --nav-h: 46px;
   --motion: 120ms;
+
+  /* buttons: filled + raised so they never look like inputs */
+  --btn-bg: #f4f6f9;
+  --btn-bg-hover: #e9edf2;
+  --btn-bg-active: #dfe4eb;
+  --btn-border: #c3cbd8;
+  --btn-border-hover: #a7b2c3;
+  --btn-shadow: 0 1px 0 rgba(15, 37, 64, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --btn-shadow-primary: 0 1px 0 rgba(15, 37, 64, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  /* tonal: important but not the final action (e.g. Import) */
+  --tonal-bg: var(--brand-soft);
+  --tonal-bg-hover: #c9eadf;
+  --tonal-border: #a9dccb;
+  --tonal-text: var(--brand-hover);
+
+  /* nav accent: readable on the dark nav in every theme (unit chip, Lock) */
+  --nav-accent: #5ad6b4;
+  --nav-accent-soft: rgba(90, 214, 180, 0.14);
+  --nav-accent-line: rgba(90, 214, 180, 0.4);
+  --nav-btn-line: rgba(255, 255, 255, 0.4);
 }
 
 [data-density="compact"] {
@@ -141,4 +161,15 @@
   --flash: #17483a;
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-pop: 0 10px 32px rgba(0, 0, 0, 0.6);
+  --btn-bg: #1f2a3a;
+  --btn-bg-hover: #263347;
+  --btn-bg-active: #2c3a50;
+  --btn-border: #3a4a62;
+  --btn-border-hover: #4b5d78;
+  --btn-shadow: 0 1px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --btn-shadow-primary: 0 1px 0 rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --tonal-bg: #143a31;
+  --tonal-bg-hover: #1a4a3e;
+  --tonal-border: #24604f;
+  --tonal-text: #5fd3b2;
 }

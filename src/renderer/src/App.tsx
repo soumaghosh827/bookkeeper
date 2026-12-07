@@ -110,6 +110,46 @@ export default function App() {
     return () => window.removeEventListener("keydown", f);
   }, [state, goTab]);
 
+  const [epoch, setEpoch] = useState(0); // goes up on every unit switch: remounts all screens, so nothing leaks between units
+  const [unitMenu, setUnitMenu] = useState(false);
+  const [unitList, setUnitList] = useState<UnitInfo[]>([]);
+  const [pendingUnit, setPendingUnit] = useState<UnitInfo | null>(null); // waiting for the "discard?" answer
+  const [entryTyped, setEntryTyped] = useState(false); // text typed on Entry
+  const [masterBusy, setMasterBusy] = useState(false); // an import is open on the accounts tab
+  const [txBusy, setTxBusy] = useState(false); // an import is open on Transactions
+  const [flash, setFlash] = useState(false);
+
+  const openUnitMenu = async () => {
+    setUnitList((await window.api.units.list()).units);
+    setUnitMenu(true);
+  };
+  async function doSwitch(u: UnitInfo) {
+    const r = await window.api.units.switchTo(u.id);
+    if (!r.ok) {
+      show(r.error ?? "Could not switch unit", { tone: "error" });
+      return;
+    }
+    await loadSettings(); // labels, tab name and theme of the new unit
+    setUnit(r.data!);
+    setEpoch((e) => e + 1);
+    setCount(0);
+    setTplDirty(false);
+    setPendingTab(null);
+    setRenameMaster(false);
+    setEntryTyped(false);
+    setMasterBusy(false);
+    setTxBusy(false);
+    show(`Switched to ${r.data!.display}`);
+    setFlash(true);
+    window.setTimeout(() => setFlash(false), 1200);
+  }
+  const chooseUnit = (u: UnitInfo) => {
+    setUnitMenu(false);
+    if (u.id === unit?.id) return;
+    if (tplDirty || entryTyped || masterBusy || txBusy) setPendingUnit(u);
+    else doSwitch(u);
+  };
+
   const changeTheme = (t: string, d: string) => {
     setTheme(t);
     setDensity(d);
@@ -165,7 +205,51 @@ export default function App() {
   return (
     <div className="app">
       <nav className="nav" aria-label="Main">
-        <span className="brand">BookKeeper</span>
+        {unit && (
+          <div className="unit-wrap">
+            <button
+              className={`nav-unit${flash ? " flash" : ""}`}
+              title={`Working in ${unit.display} · click to switch unit`}
+              aria-label={`Active unit: ${unit.display}. Switch unit`}
+              aria-haspopup="menu"
+              aria-expanded={unitMenu}
+              onClick={openUnitMenu}
+            >
+              <b>{unit.name}</b>
+              {unit.label && <span className="lbl">{unit.label}</span>}
+              <Icon name="down" className="ic-inline" />
+            </button>
+            {unitMenu && (
+              <>
+                <div className="popback" onClick={() => setUnitMenu(false)} />
+                <div className="popover unit-menu" role="menu">
+                  {unitList.map((u) => (
+                    <button
+                      key={u.id}
+                      className="ghost menu-item"
+                      role="menuitemradio"
+                      aria-checked={u.id === unit.id}
+                      onClick={() => chooseUnit(u)}
+                    >
+                      <span>
+                        {u.id === unit.id && (
+                          <Icon name="check" className="ic-inline" />
+                        )}{" "}
+                        <b>{u.name}</b>
+                      </span>
+                      {u.label && <small className="muted">{u.label}</small>}
+                    </button>
+                  ))}
+                  {unitList.length < 2 && (
+                    <small className="muted unit-hint">
+                      Add more units in Settings.
+                    </small>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
         {TABS.map(([id, label, icon], i) => (
           <button
             key={id}
@@ -185,18 +269,13 @@ export default function App() {
           </button>
         ))}
         <span className="spacer" />
-        {unit && (
-          <span className="nav-unit" title={unit.display}>
-            {unit.display}
-          </span>
-        )}
-        <button className="end" onClick={lock}>
+        <button className="end" onClick={lock} title="Lock the app">
           <Icon name="lock" />
           Lock
         </button>
       </nav>
 
-      <main className="main">
+      <main className="main" key={epoch}>
         {/* Entry, master and transactions stay mounted so drafts, filters and scroll positions survive tab switches */}
         <section className="screen" hidden={tab !== "entry"}>
           <EntryScreen
@@ -208,6 +287,7 @@ export default function App() {
             onTxChanged={bumpTx}
             onMasterChanged={bumpMaster}
             onCount={setCount}
+            onDraftChange={setEntryTyped}
           />
         </section>
         <section className="screen" hidden={tab !== "master"}>
@@ -218,6 +298,7 @@ export default function App() {
             onChanged={bumpMaster}
             onTxChanged={bumpTx}
             undoKey={both}
+            onBusyChange={setMasterBusy}
           />
         </section>
         <section className="screen" hidden={tab !== "transactions"}>
@@ -228,6 +309,7 @@ export default function App() {
             onAddToList={addToList}
             onChanged={bumpTx}
             onMasterChanged={bumpMaster}
+            onBusyChange={setTxBusy}
           />
         </section>
         <section className="screen" hidden={tab !== "reports"}>
@@ -295,6 +377,28 @@ export default function App() {
             This template has changes that are not saved. Continuing will lose
             them.
           </p>
+        </AskDialog>
+      )}
+
+      {pendingUnit && (
+        <AskDialog
+          title="Switch unit?"
+          danger
+          confirmLabel="Switch"
+          onResult={(ok) => {
+            const u = pendingUnit;
+            setPendingUnit(null);
+            if (ok) doSwitch(u);
+          }}
+        >
+          <p className="muted">
+            Switching to {pendingUnit.display} will lose:
+          </p>
+          <ul className="muted">
+            {tplDirty && <li>Template changes that are not saved</li>}
+            {entryTyped && <li>Text you typed on Entry</li>}
+            {(masterBusy || txBusy) && <li>An import that is not finished</li>}
+          </ul>
         </AskDialog>
       )}
 

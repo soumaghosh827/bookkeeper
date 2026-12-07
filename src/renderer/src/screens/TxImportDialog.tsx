@@ -296,6 +296,24 @@ export default function TxImportDialog({
         : `Import ${num(willImport)} transactions`;
   const nothingToDo = willImport <= 0 && linkCount === 0;
 
+  // where every row of the file goes; the parts add up to the file's row count
+  const dupSkipped = matches.length - newFromMatches - linkCount;
+  const unvRows = unvExc
+    .filter((e) => dec[e.id] !== "import")
+    .reduce((s, e) => s + e.rowCount, 0);
+  const rowParts: [number, string][] = an
+    ? [
+        [Math.max(0, willImport), "to import"],
+        [an.transactions.exists, "already saved"],
+        [linkCount, "only add a reference"],
+        [dupSkipped, "skipped as duplicates"],
+        [unvRows, "skipped: long account number"],
+        [likeRows - unvRows, "skipped: look-alike account"],
+        [blocked, "skipped: zero or high value not ticked"],
+        [an.rejectedCount, "rejected"],
+      ]
+    : [];
+
   const onMatchDefault = (kind: TxMatchKind, choice: TxMatchChoice) => {
     setMatchDef((d) => ({ ...d, [kind]: choice }));
     setMatchOv((o) => {
@@ -520,7 +538,7 @@ export default function TxImportDialog({
           <>
             <div className="chips" style={{ marginBottom: 12 }}>
               <span className="chip ok">
-                {num(an.transactions.fresh)} new transactions
+                {num(Math.max(0, willImport))} new transactions to import
               </span>
               {an.transactions.exists > 0 && (
                 <span className="chip">
@@ -548,6 +566,13 @@ export default function TxImportDialog({
                 </span>
               )}
             </div>
+            <p className="muted" style={{ margin: "0 0 12px" }}>
+              {num(an.total)} rows in the file:{" "}
+              {rowParts
+                .filter(([n]) => n > 0)
+                .map(([n, t]) => `${num(n)} ${t}`)
+                .join(" · ")}
+            </p>
             {an.dateMode === "today" && (
               <div className="notice" style={{ marginBottom: 12 }}>
                 No date column was matched, so every transaction gets today’s
@@ -805,6 +830,12 @@ export default function TxImportDialog({
               {result.txSkippedLookAlike > 0 && (
                 <span className="chip warn">
                   {num(result.txSkippedLookAlike)} skipped: look-alike account
+                </span>
+              )}
+              {result.txSkippedUnverified > 0 && (
+                <span className="chip warn">
+                  {num(result.txSkippedUnverified)} skipped: long account
+                  number not confirmed
                 </span>
               )}
             </div>

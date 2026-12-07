@@ -190,8 +190,7 @@
   pointer-events: none;
   transition: opacity 120ms ease;
 }
-.dg-row:hover > .dg-act,
-.dg-row.sel > .dg-act {
+.dg-row:hover > .dg-act {
   opacity: 1;
   pointer-events: auto;
 }

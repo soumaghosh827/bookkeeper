@@ -20,6 +20,7 @@ import {
   chequeIsSixDigit,
   parseDate,
   todayIso,
+  upperRef,
 } from "@shared/format";
 import SuggestPanel from "@/components/SuggestPanel";
 import Modal from "@/components/Modal";
@@ -73,6 +74,7 @@ export default function EntryScreen({
   onTxChanged,
   onMasterChanged,
   onCount,
+  onDraftChange,
   useCheque,
   onUseCheque,
 }: {
@@ -82,10 +84,18 @@ export default function EntryScreen({
   onTxChanged: () => void;
   onMasterChanged: () => void;
   onCount: (n: number) => void;
+  onDraftChange?: (typed: boolean) => void; // something is typed in the entry form
   useCheque: boolean;
   onUseCheque: (on: boolean) => void;
 }) {
   const [d, setD] = useState(blank());
+  // The date is ignored: it can stay filled after a save, and that is not typed text.
+  const typed = Object.entries(d).some(
+    ([k, v]) => k !== "entry_date" && String(v ?? "").trim() !== "",
+  );
+  useEffect(() => {
+    onDraftChange?.(typed);
+  }, [typed]); // eslint-disable-line react-hooks/exhaustive-deps
   const [accountId, setAccountId] = useState<string | null>(null);
   const [saveToMaster, setSaveToMaster] = useState(true);
   const [sug, setSug] = useState<Sug | null>(null);
@@ -213,7 +223,7 @@ export default function EntryScreen({
     document.getElementById("rep-chq")?.focus();
   };
   const fillRef = (v: string) => {
-    setRefNo(v);
+    setRefNo(upperRef(v));
     setRecentOpen(false);
     setPastOpen(false);
     document.getElementById("rep-ref")?.focus();
@@ -865,7 +875,7 @@ export default function EntryScreen({
                     value={refNo}
                     maxLength={100}
                     placeholder="e.g. REF-101"
-                    onChange={(e) => setRefNo(e.target.value)}
+                    onChange={(e) => setRefNo(upperRef(e.target.value))}
                   />
                   <button
                     type="button"

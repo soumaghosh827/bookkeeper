@@ -28,7 +28,10 @@ import { readDocxModel } from "./services/docxModel";
 import { applyMapping } from "./services/docxMap";
 import { detectDocument } from "./services/docxDetectDoc";
 import { validateMapping } from "./services/mappingRules";
-import { buildTransactionsWorkbook } from "./services/exportXlsx";
+import {
+  buildAccountsWorkbook,
+  buildTransactionsWorkbook,
+} from "./services/exportXlsx";
 
 // Handlers never leak stack traces: errors become {ok:false,error}. FieldError also tells the UI which column.
 const run = <T>(fn: () => Result<T>): Result<T> => {
@@ -167,6 +170,18 @@ export function registerIpc() {
       return { ok: true, data: unitInfo(units.rename(String(id), name)) };
     }),
   );
+  H("unit:switch", (_e, id: string) =>
+    run(() => {
+      const same = vault.currentUnit.id === String(id);
+      const u = vault.switchUnit(String(id));
+      if (!same) {
+        // a loaded import belongs to the unit it was opened in, so drop it (same as on lock)
+        imp.clearSession();
+        txi.clearSession();
+      }
+      return { ok: true, data: unitInfo(u) };
+    }),
+  );
   H("unit:summary", (_e, id: string) =>
     run(() => ({ ok: true, data: vault.unitSummary(String(id)) })),
   );
@@ -301,6 +316,27 @@ export function registerIpc() {
       });
       if (r.canceled || !r.filePath) return CANCELLED;
       const { buffer, rows } = await buildTransactionsWorkbook(db(), q);
+      writeFileSync(r.filePath, buffer);
+      return { ok: true, data: { path: r.filePath, rows } };
+    }),
+  );
+
+  H("acc:export", (_e, q) =>
+    runAsync(async () => {
+      const tab =
+        (prefs.getPref(db(), "master_name") ?? "").trim() || "Master";
+      const safe =
+        tab
+          .replace(/[\\/:*?"<>|]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim() || "Accounts";
+      const r = await saveDlg({
+        title: "Export to Excel",
+        defaultPath: `${safe}${q?.oneOff ? " one-off" : ""} ${new Date().toISOString().slice(0, 10)}.xlsx`,
+        filters: [{ name: "Excel", extensions: ["xlsx"] }],
+      });
+      if (r.canceled || !r.filePath) return CANCELLED;
+      const { buffer, rows } = await buildAccountsWorkbook(db(), q, tab);
       writeFileSync(r.filePath, buffer);
       return { ok: true, data: { path: r.filePath, rows } };
     }),

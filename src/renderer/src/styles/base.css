@@ -135,17 +135,37 @@ button {
   padding: 0 var(--sp-3);
   cursor: pointer;
   white-space: nowrap;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
+  background: var(--btn-bg);
+  border: 1px solid var(--btn-border);
   border-radius: var(--radius);
   transition:
     background var(--motion),
     border-color var(--motion),
-    box-shadow var(--motion);
+    box-shadow var(--motion),
+    transform var(--motion);
 }
 button:hover:not(:disabled) {
-  background: var(--surface-2);
-  border-color: var(--text-faint);
+  background: var(--btn-bg-hover);
+  border-color: var(--btn-border-hover);
+}
+/* Standard buttons only (no class, or the shared variants). Buttons with their own
+   class (grid headers, sort headers, nav tabs, "More fields"…) keep their own look. */
+button:where(:not([class]), [class=""], .primary, .small, .danger, .tonal, .icon, .ghost):not(.nav button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: var(--fw-medium);
+}
+/* raised edge: boxed standard buttons (not ghost, nav tabs or toast buttons) */
+button:where(:not([class]), [class=""], .primary, .small, .danger, .tonal, .icon):not(.ghost, .nav button, .toast button) {
+  box-shadow: var(--btn-shadow);
+}
+/* pressed: sinks 1px */
+button:where(:not([class]), [class=""], .primary, .small, .danger, .tonal, .icon):not(.ghost, .nav button, .toast button):active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+  filter: brightness(0.96);
 }
 button:focus-visible {
   outline: none;
@@ -154,16 +174,27 @@ button:focus-visible {
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+  box-shadow: none;
 }
 button.primary {
   background: var(--brand);
-  border-color: var(--brand);
+  border-color: var(--brand-hover);
   color: var(--on-brand);
-  font-weight: var(--fw-medium);
+  box-shadow: var(--btn-shadow-primary);
 }
 button.primary:hover:not(:disabled) {
   background: var(--brand-hover);
   border-color: var(--brand-hover);
+}
+/* tonal: important but not the final action (Import etc.) */
+button.tonal {
+  background: var(--tonal-bg);
+  border-color: var(--tonal-border);
+  color: var(--tonal-text);
+}
+button.tonal:hover:not(:disabled) {
+  background: var(--tonal-bg-hover);
+  border-color: var(--tonal-text);
 }
 button.danger {
   color: var(--danger);

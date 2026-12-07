@@ -15,6 +15,7 @@ const api: BookkeeperApi = {
   units: {
     list: () => inv("unit:list"),
     current: () => inv("unit:current"),
+    switchTo: (id) => inv("unit:switch", id),
     create: (n, l, c) => inv("unit:create", n, l, c),
     rename: (id, n) => inv("unit:rename", id, n),
     setLabel: (id, l) => inv("unit:label", id, l),
@@ -37,6 +38,7 @@ const api: BookkeeperApi = {
     update: (id, ch, c) => inv("acc:update", id, ch, c),
     correct: (id, ch, c, auth) => inv("acc:correct", id, ch, c, auth),
     history: (id) => inv("acc:history", id),
+    exportXlsx: (q) => inv("acc:export", q),
   },
   masterImport: {
     pickFile: () => inv("imp:pick"),

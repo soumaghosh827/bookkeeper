@@ -1,6 +1,6 @@
 import type { SheetChoice } from "@shared/types";
 
-/** Sheet dropdown for Excel imports. Shown only when the file has more than one sheet. */
+/** Sheet dropdown for Excel imports. Always shown, even when the file has one sheet. */
 export default function SheetPicker({
   sheets,
   value,
@@ -12,7 +12,7 @@ export default function SheetPicker({
   disabled?: boolean;
   onChange: (name: string) => void;
 }) {
-  if (!sheets || sheets.length < 2) return null;
+  if (!sheets || sheets.length < 1) return null;
   return (
     <p style={{ margin: "0 0 10px" }}>
       <label>

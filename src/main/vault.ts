@@ -84,6 +84,27 @@ class Vault {
     copyFileSync(this.keystorePath, join(destDir, `${base}.keystore.json`));
     return dbOut;
   }
+  /**
+   * Opens another unit without asking for the password again (the data key is already in memory).
+   * The new file is opened first, so if that fails the current unit stays open and nothing changes.
+   */
+  switchUnit(unitId: string): Unit {
+    if (!this.db || !this.dataKey) throw new Error("Vault is locked");
+    const unit = this.unitOrThrow(unitId);
+    if (unit.id === this.unit?.id) return unit;
+    const copy = Buffer.from(this.dataKey); // openEncrypted only needs the key while opening
+    let next: DB;
+    try {
+      next = openEncrypted(units.filePath(unit), copy);
+    } finally {
+      copy.fill(0);
+    }
+    this.db.close();
+    this.db = next;
+    this.unit = unit;
+    units.setLastUsed(unit.id);
+    return unit;
+  }
   /** The unit that is open right now. */
   get currentUnit(): Unit {
     if (!this.unit) throw new Error("Vault is locked");

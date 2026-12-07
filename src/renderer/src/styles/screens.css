@@ -1531,3 +1531,143 @@
   font-size: var(--fs-sm);
   color: var(--warn);
 }
+
+/* ---- "Last import" strip under the Accounts / Transactions toolbar ---- */
+.impstrip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex: none;
+  padding: 5px var(--sp-2) 5px var(--sp-3);
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--border));
+  border-left: 4px solid var(--warn);
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+.impstrip > .ic {
+  color: var(--warn);
+}
+.impstrip-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.impstrip-text b {
+  font-weight: var(--fw-bold);
+}
+.impstrip-why {
+  color: var(--warn);
+  font-weight: var(--fw-medium);
+}
+.impstrip button.danger {
+  background: var(--surface);
+}
+.impstrip.locked {
+  background: var(--surface-2);
+  border-color: var(--border);
+  border-left-color: var(--border-strong);
+}
+.impstrip.locked > .ic {
+  color: var(--text-muted);
+}
+
+/* ---- split button: [Import Excel | ▾] ---- */
+.splitbtn {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.splitbtn > button:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.splitbtn > button.caret {
+  margin-left: -1px;
+  padding: 0 6px;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.splitbtn > button:hover,
+.splitbtn > button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+.splitbtn .popover {
+  min-width: 260px;
+}
+.popover button.menu-item {
+  width: 100%;
+  height: auto;
+  min-height: var(--control-h);
+  padding: 6px var(--sp-2);
+  justify-content: flex-start;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 1px;
+  text-align: left;
+}
+.popover button.menu-item small {
+  font-weight: 400;
+  white-space: normal;
+}
+
+/* ---- grid footer: fixed height, so the grid never jumps when rows are ticked ---- */
+.gridfoot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex: none;
+  min-height: calc(var(--control-h) + 8px);
+  padding: 4px var(--sp-2) 4px var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.gridfoot .grow {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gridfoot.has-sel {
+  background: var(--selected);
+  border-color: color-mix(in srgb, var(--focus) 35%, var(--border));
+  color: var(--text);
+}
+.gridfoot b {
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+}
+.gridfoot button {
+  flex: none;
+}
+
+/* ---- Accounts / Transactions toolbar: one line, the search box shrinks first ---- */
+.toolbar.tb-grid {
+  flex-wrap: nowrap;
+}
+.toolbar.tb-grid > * {
+  flex: none;
+}
+.toolbar.tb-grid h2 {
+  white-space: nowrap;
+}
+.toolbar.tb-grid .stat {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toolbar.tb-grid .search {
+  flex: 0 1 260px;
+  width: auto;
+  min-width: 140px;
+}
+.toolbar.tb-grid .grow {
+  flex: 1 1 0;
+}

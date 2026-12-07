@@ -15,7 +15,7 @@ import AskDialog from "@/components/AskDialog";
 import CorrectDialog from "@/components/CorrectDialog";
 import HistoryDialog from "@/components/HistoryDialog";
 import Icon from "@/components/Icon";
-import UndoImportButton from "@/components/UndoImportButton";
+import { useUndoImport } from "@/lib/useUndoImport";
 import { Toast, useToast } from "@/components/Toast";
 import { useConfirmFlow } from "@/lib/useConfirmFlow";
 import { useGridData } from "@/lib/useGridData";
@@ -49,6 +49,7 @@ export default function TransactionsScreen({
   onAddToList,
   onChanged,
   onMasterChanged,
+  onBusyChange,
 }: {
   labels: Labels;
   masterName?: string;
@@ -57,6 +58,7 @@ export default function TransactionsScreen({
   onAddToList: (uids: string[]) => void | Promise<void>;
   onChanged?: () => void;
   onMasterChanged?: () => void;
+  onBusyChange?: (busy: boolean) => void; // an import is open
 }) {
   const picker = mode === "picker";
   const [custom, setCustom] = useState<CustomColumn[]>([]);
@@ -68,9 +70,31 @@ export default function TransactionsScreen({
   const [fixRow, setFixRow] = useState<TxRow | null>(null);
   const [histRow, setHistRow] = useState<TxRow | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  useEffect(() => {
+    onBusyChange?.(importOpen);
+  }, [importOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const { toast, show, hide } = useToast();
   const { withConfirm, element } = useConfirmFlow();
   const g = useGridData((q) => window.api.transactions.list(q), {}, refreshKey);
+  const [impMenu, setImpMenu] = useState(false);
+  const undo = useUndoImport({
+    refreshKey,
+    accountsName: masterName ?? "Accounts",
+    onUndone: () => {
+      onChanged?.();
+      onMasterChanged?.();
+    },
+    toast: show,
+  });
+  // total of the ticked rows (only rows already loaded can be ticked)
+  const selSum = useMemo(
+    () =>
+      g.rows.reduce(
+        (s, r) => (selected.has(r.uid) ? s + r.amount_paise : s),
+        0,
+      ),
+    [g.rows, selected],
+  );
 
   const loadCustom = () =>
     window.api.customColumns.list("transaction").then(setCustom);
@@ -237,7 +261,7 @@ export default function TransactionsScreen({
 
   return (
     <>
-      <div className="toolbar">
+      <div className="toolbar tb-grid">
         {!picker && <h2>Transactions</h2>}
         <span className="stat">
           <b>{g.total.toLocaleString("en-IN")}</b> transactions · total{" "}
@@ -257,14 +281,6 @@ export default function TransactionsScreen({
           </button>
         )}
         <span className="grow" />
-        <button
-          className="primary"
-          disabled={selected.size === 0}
-          onClick={addSelected}
-        >
-          {picker ? "Add to list" : "Add to report list"}
-          {selected.size ? ` (${selected.size})` : ""}
-        </button>
         <div style={{ position: "relative" }}>
           <button onClick={() => setColsOpen((o) => !o)}>
             Columns <Icon name="down" className="ic-inline" />
@@ -294,28 +310,64 @@ export default function TransactionsScreen({
         </div>
 
         {!picker && (
-          <button onClick={() => setImportOpen(true)}>Import Excel</button>
+          <div className="splitbtn">
+            <button className="tonal" onClick={() => setImportOpen(true)}>
+              <Icon name="import" />
+              Import Excel
+            </button>
+            <button
+              className="tonal caret"
+              title="More import options"
+              aria-label="More import options"
+              aria-haspopup="menu"
+              aria-expanded={impMenu}
+              onClick={() => setImpMenu((o) => !o)}
+            >
+              <Icon name="down" />
+            </button>
+            {impMenu && (
+              <>
+                <div className="popback" onClick={() => setImpMenu(false)} />
+                <div className="popover" role="menu">
+                  <button
+                    className="ghost menu-item"
+                    role="menuitem"
+                    disabled={!undo.info || undo.busy}
+                    onClick={() => {
+                      setImpMenu(false);
+                      undo.ask();
+                    }}
+                  >
+                    <span>
+                      <Icon name="undo" className="ic-inline" /> Undo last
+                      import…
+                    </span>
+                    <small className="muted">
+                      {undo.info
+                        ? `${undo.info.file_name} · ${undo.when(undo.info.created_at)}`
+                        : "No import to undo"}
+                    </small>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         )}
-        {!picker && (
-          <UndoImportButton
-            refreshKey={refreshKey}
-            accountsName={masterName ?? "Accounts"}
-            onUndone={() => {
-              onChanged?.();
-              onMasterChanged?.();
-            }}
-          />
-        )}
-
         {!picker && (
           <button
             onClick={exportXlsx}
-            title="Exports the rows matching the current filters"
+            title={
+              g.hasFilters
+                ? "Exports only the rows shown (filters are on)"
+                : "Exports all transactions"
+            }
           >
-            Export Excel…
+            <Icon name="export" />
+            Export Excel{g.hasFilters ? " (filtered)" : ""}
           </button>
         )}
       </div>
+      {!picker && undo.strip}
 
       <DataGrid<TxRow>
         cols={cols}
@@ -385,16 +437,39 @@ export default function TransactionsScreen({
               : "No transactions yet. Add some on the Entry screen."
         }
       />
-      {!picker && (
-        <div className="muted" style={{ fontSize: "var(--fs-sm)" }}>
-          Editable here: {[labels.utr, labels.notes].join(", ")} and custom
-          columns · use <Icon name="edit" className="ic-inline" /> to correct{" "}
-          {labels.amount_paise}, {labels.entry_date} or {labels.reference_no} ·{" "}
-          {labels.payee}, bank, branch, account no and IFSC are edited in{" "}
-          {masterName ?? "the accounts tab"} · filters: <code>&gt;5000</code>,{" "}
-          <code>100..500</code>, <code>&gt;=01/04/2026</code>
-        </div>
-      )}
+      <div className={`gridfoot${selected.size ? " has-sel" : ""}`}>
+        {selected.size ? (
+          <>
+            <span className="grow">
+              <b>{selected.size.toLocaleString("en-IN")}</b> selected · ₹
+              <b>{formatPaise(selSum)}</b>
+            </span>
+            <button
+              className="ghost small"
+              onClick={() => setSelected(new Set())}
+            >
+              Clear selection
+            </button>
+            <button className="primary" onClick={addSelected}>
+              {picker ? "Add to list" : "Add to report list"}
+            </button>
+          </>
+        ) : (
+          <span
+            className="grow"
+            title={
+              picker
+                ? undefined
+                : `${labels.payee}, bank, branch, account no and IFSC are changed in ${masterName ?? "the accounts tab"}`
+            }
+          >
+            Tick rows to add them to a report
+            {picker
+              ? ""
+              : ` · double-click ${labels.utr}, ${labels.notes} or your own columns to edit · use ✎ to correct ${labels.amount_paise}, ${labels.entry_date} or ${labels.reference_no}`}
+          </span>
+        )}
+      </div>
 
       {nameDlg && (
         <NameDialog
@@ -497,6 +572,7 @@ export default function TransactionsScreen({
       )}
 
       {element}
+      {undo.dialog}
       <Toast t={toast} onClose={hide} />
     </>
   );

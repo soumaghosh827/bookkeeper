@@ -20,6 +20,9 @@ import {
   SquarePen,
   Users,
   ClipboardList,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Undo2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -46,6 +49,9 @@ const ICONS = {
   lock: Lock,
   eye: Eye,
   eyeOff: EyeOff,
+  import: ArrowDownToLine,
+  export: ArrowUpFromLine,
+  undo: Undo2,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

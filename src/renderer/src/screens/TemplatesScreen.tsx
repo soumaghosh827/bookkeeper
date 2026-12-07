@@ -534,7 +534,7 @@ export default function TemplatesScreen({
                             </p>
                             <button onClick={pickWord}>
                               {hasFile
-                                ? "Replace with a prepared template…"
+                                ? "Replace with a prepared template"
                                 : "Upload prepared template…"}
                             </button>
                             {cur?.origin === "mapped" && !staged && (
@@ -568,7 +568,7 @@ export default function TemplatesScreen({
                                 !staged &&
                                 cur?.origin === "mapped" && (
                                   <button onClick={() => setMapSaved(true)}>
-                                    Edit choices…
+                                    Edit choices
                                   </button>
                                 )}
                               <button
@@ -579,10 +579,10 @@ export default function TemplatesScreen({
                                 }
                               >
                                 {mapWork
-                                  ? "Edit choices…"
+                                  ? "Edit choices"
                                   : !staged && cur?.origin === "mapped"
-                                    ? "Choose a different letter…"
-                                    : "Choose a finished letter…"}
+                                    ? "Choose a different letter"
+                                    : "Choose a finished letter"}
                               </button>
                               {mapWork && (
                                 <button
@@ -610,8 +610,12 @@ export default function TemplatesScreen({
                         </div>
                         {collapse && shownOrigin !== "none" && (
                           <button
-                            className="ghost small"
-                            style={{ marginTop: 8 }}
+                            className="linkbtn"
+                            style={{
+                              marginTop: 8,
+                              alignSelf: "center",
+                              justifySelf: "center",
+                            }}
                             onClick={() => setShowOther(true)}
                           >
                             {WORDS.steps.otherMethod}

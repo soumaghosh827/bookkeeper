@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import GridCell from "./GridCell";
 import Icon from "./Icon";
@@ -36,6 +36,13 @@ export default function DataGrid<T>(p: {
   empty?: string;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
+  // soft fade when rows first arrive (empty to filled), not on tab switches or filtering
+  const [fresh, setFresh] = useState(false);
+  const prevLen = useRef(p.rows.length);
+  useEffect(() => {
+    if (prevLen.current === 0 && p.rows.length > 0) setFresh(true);
+    prevLen.current = p.rows.length;
+  }, [p.rows.length]);
   const head = useRef<HTMLDivElement>(null);
   const last = useRef(-1);
   const rowH = rowHeight();
@@ -164,7 +171,13 @@ export default function DataGrid<T>(p: {
         {p.rows.length === 0 && (
           <div className="dg-empty">{p.empty ?? "Nothing to show"}</div>
         )}
-        <div style={{ height: v.getTotalSize(), position: "relative", width }}>
+        <div
+          className={fresh ? "dg-rows" : undefined}
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget) setFresh(false);
+          }}
+          style={{ height: v.getTotalSize(), position: "relative", width }}
+        >
           {items.map((vi) => {
             const r = p.rows[vi.index];
             if (!r) return null;

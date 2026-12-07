@@ -1151,12 +1151,7 @@
   }
 }
 .tplpanel {
-  animation: tplfade 300ms ease-out;
-}
-@media (prefers-reduced-motion: reduce) {
-  .tplpanel {
-    animation: none;
-  }
+  animation: tplfade 300ms var(--ease-out);
 }
 .field input.needs {
   border-color: var(--brand);
@@ -1545,6 +1540,12 @@
   background: var(--warn-soft);
   color: var(--text);
   font-size: var(--fs-sm);
+  animation: strip-in var(--dur-base) var(--ease-out);
+}
+@keyframes strip-in {
+  from {
+    opacity: 0;
+  }
 }
 .impstrip > .ic {
   color: var(--warn);

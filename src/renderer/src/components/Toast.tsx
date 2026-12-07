@@ -16,11 +16,22 @@ export function useToast() {
 }
 
 export function Toast({ t, onClose }: { t: ToastData | null; onClose: () => void }) {
-  if (!t) return null
+  // remember the last toast so it can fade out for a moment after it is hidden
+  const [shown, setShown] = useState<ToastData | null>(t)
+  useEffect(() => {
+    if (t) {
+      setShown(t)
+      return
+    }
+    const id = window.setTimeout(() => setShown(null), 140)
+    return () => window.clearTimeout(id)
+  }, [t])
+  const cur = t ?? shown
+  if (!cur) return null
   return (
-    <div className={`toast${t.tone === 'error' ? ' error' : ''}`} role="status">
-      <span>{t.text}</span>
-      {t.actions?.map((a) => <button key={a.label} onClick={() => { a.run(); onClose() }}>{a.label}</button>)}
+    <div className={`toast${cur.tone === 'error' ? ' error' : ''}${t ? '' : ' out'}`} role="status">
+      <span>{cur.text}</span>
+      {cur.actions?.map((a) => <button key={a.label} onClick={() => { a.run(); onClose() }}>{a.label}</button>)}
     </div>
   )
 }

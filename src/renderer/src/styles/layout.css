@@ -3,6 +3,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  animation: login-in var(--dur-slide) var(--ease-out);
 }
 .nav {
   display: flex;
@@ -10,6 +11,7 @@
   height: var(--nav-h);
   padding: 0 var(--sp-3);
   gap: 2px;
+  position: relative;
   background: var(--ink);
   color: var(--on-ink);
   flex: none;
@@ -22,6 +24,11 @@
   color: var(--on-ink-muted);
   padding: 0 var(--sp-4);
   border-bottom: 3px solid transparent;
+  font-weight: var(--fw-medium);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 .nav button {
   display: inline-flex;
@@ -43,8 +50,38 @@
 }
 .nav button.active {
   color: var(--on-ink);
-  border-bottom-color: var(--brand);
-  font-weight: var(--fw-medium);
+  background: rgba(255, 255, 255, 0.06);
+}
+.nav button.active:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+/* thin line between the unit chip and the tabs */
+.unit-wrap::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  right: calc(var(--sp-2) * -1);
+  width: 1px;
+  background: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+/* one bar that slides under the active tab (App.tsx moves it in T3) */
+.nav-slider {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 0;
+  border-radius: 2px 2px 0 0;
+  background: var(--brand);
+  pointer-events: none;
+  transition:
+    transform var(--dur-slide) var(--ease-out),
+    width var(--dur-slide) var(--ease-out);
+}
+.nav-slider.still {
+  transition: none;
 }
 .nav button:focus-visible {
   box-shadow: inset 0 0 0 2px var(--focus);
@@ -187,6 +224,18 @@
   font-size: var(--fs-xs);
   line-height: 18px;
   text-align: center;
+  animation: badge-pop var(--dur-base) var(--ease-out);
+}
+@keyframes badge-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .main {
@@ -206,6 +255,15 @@
 }
 .screen[hidden] {
   display: none;
+}
+.screen:not([hidden]) {
+  animation: screen-in var(--dur-base) var(--ease-out);
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 .toolbar {
@@ -320,6 +378,12 @@
   display: grid;
   place-items: center;
   background: rgba(8, 16, 28, 0.48);
+  animation: overlay-in var(--dur-base) var(--ease-out);
+}
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
 }
 .dialog {
   width: min(480px, calc(100vw - 32px));
@@ -330,6 +394,13 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-pop);
   padding: var(--sp-4) var(--sp-5);
+  animation: dialog-in var(--dur-base) var(--ease-out);
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
 }
 .dialog.wide {
   width: min(1180px, calc(100vw - 32px));
@@ -448,6 +519,14 @@ button.dlg-x:disabled {
     transform: translate(-50%, 8px);
   }
 }
+.toast.out {
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  pointer-events: none;
+  transition:
+    opacity 140ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
 
 .popback {
   position: fixed;
@@ -468,6 +547,13 @@ button.dlg-x:disabled {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  animation: pop-in var(--dur-fast) var(--ease-out);
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 .popover label {
   display: flex;

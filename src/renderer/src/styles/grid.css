@@ -229,6 +229,15 @@
   padding: var(--sp-6);
   text-align: center;
   color: var(--text-muted);
+  animation: dg-fade var(--dur-base) var(--ease-out);
+}
+.dg-rows {
+  animation: dg-fade var(--dur-base) var(--ease-out);
+}
+@keyframes dg-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 /* cells are real inputs: keyboard navigation + native selection; editing starts on double click or F2 */

@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   DEFAULT_LABELS,
   type AppState,
@@ -119,6 +125,27 @@ export default function App() {
   const [txBusy, setTxBusy] = useState(false); // an import is open on Transactions
   const [flash, setFlash] = useState(false);
 
+  // sliding bar under the active tab: measure it, then move the bar
+  const navRef = useRef<HTMLElement>(null);
+  const barRef = useRef<HTMLSpanElement>(null);
+  const lastTab = useRef<Tab | null>(null);
+  useLayoutEffect(() => {
+    if (state !== "unlocked") {
+      lastTab.current = null; // next unlock places the bar without sliding
+      return;
+    }
+    const nav = navRef.current;
+    const bar = barRef.current;
+    const el = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !bar || !el) return;
+    // slide only when the tab changed; other moves (unit chip, tab name, badge) jump
+    const slide = lastTab.current !== null && lastTab.current !== tab;
+    lastTab.current = tab;
+    bar.classList.toggle("still", !slide);
+    bar.style.width = `${el.offsetWidth}px`;
+    bar.style.transform = `translateX(${el.offsetLeft}px)`;
+  }, [state, tab, masterName, unit, count, density, epoch, labels]);
+
   const openUnitMenu = async () => {
     setUnitList((await window.api.units.list()).units);
     setUnitMenu(true);
@@ -204,7 +231,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <nav className="nav" aria-label="Main">
+      <nav className="nav" aria-label="Main" ref={navRef}>
         {unit && (
           <div className="unit-wrap">
             <button
@@ -264,10 +291,13 @@ export default function App() {
             <Icon name={icon} />
             {label}
             {id === "entry" && count > 0 && (
-              <span className="badge">{count}</span>
+              <span className="badge" key={count}>
+                {count}
+              </span>
             )}
           </button>
         ))}
+        <span className="nav-slider still" ref={barRef} aria-hidden="true" />
         <span className="spacer" />
         <button className="end" onClick={lock} title="Lock the app">
           <Icon name="lock" />

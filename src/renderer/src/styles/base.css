@@ -139,10 +139,11 @@ button {
   border: 1px solid var(--btn-border);
   border-radius: var(--radius);
   transition:
-    background var(--motion),
-    border-color var(--motion),
-    box-shadow var(--motion),
-    transform var(--motion);
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    filter var(--dur-fast) var(--ease-out);
 }
 button:hover:not(:disabled) {
   background: var(--btn-bg-hover);

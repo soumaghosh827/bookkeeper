@@ -11,6 +11,10 @@ export interface GridCol {
   align?: "right";
   editable?: boolean;
   hint?: string;
+  /** Full filter help shown on hover over the filter box (the hint is only a short example). */
+  tip?: string;
+  /** Share of the spare width on wide screens. If no column sets it, the last column takes it all. */
+  grow?: number;
 }
 const SEL_W = 38;
 
@@ -48,11 +52,18 @@ export default function DataGrid<T>(p: {
   const rowH = rowHeight();
   const selectable = !!p.onSelect;
   const actW = p.actions || p.headerExtra ? (p.actionsW ?? 44) : 0;
+  const anyGrow = p.cols.some((c) => c.grow);
   const tpl =
     (selectable ? `${SEL_W}px ` : "") +
     p.cols
       .map((c, i) =>
-        i === p.cols.length - 1 ? `minmax(${c.w}px, 1fr)` : `${c.w}px`,
+        anyGrow
+          ? c.grow
+            ? `minmax(${c.w}px, ${c.grow}fr)`
+            : `${c.w}px`
+          : i === p.cols.length - 1
+            ? `minmax(${c.w}px, 1fr)`
+            : `${c.w}px`,
       )
       .join(" ") +
     (actW ? ` ${actW}px` : "");
@@ -132,13 +143,32 @@ export default function DataGrid<T>(p: {
             className="dg-row dg-filters"
             style={{ gridTemplateColumns: tpl }}
           >
-            {selectable && <div />}
+            {selectable && (
+              <div className="dg-fl-all">
+                {p.cols.some((c) => (p.filters[c.key] ?? "") !== "") && (
+                  <button
+                    type="button"
+                    className="ghost dg-fl-clear-all"
+                    title="Clear all column filters"
+                    aria-label="Clear all column filters"
+                    onClick={() =>
+                      p.cols.forEach((c) => {
+                        if ((p.filters[c.key] ?? "") !== "") p.onFilter(c.key, "");
+                      })
+                    }
+                  >
+                    <Icon name="close" />
+                  </button>
+                )}
+              </div>
+            )}
             {p.cols.map((c) => (
               <div key={c.key} className="dg-fl">
                 <Icon name="search" className="dg-fl-ico" />
                 <input
                   aria-label={`Filter ${c.label}`}
                   placeholder={c.hint ?? "Filter"}
+                  title={c.tip}
                   value={p.filters[c.key] ?? ""}
                   onChange={(e) => p.onFilter(c.key, e.target.value)}
                 />

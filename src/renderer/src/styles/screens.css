@@ -1,19 +1,43 @@
 /* Screen-specific layout. Colours/sizes still come from tokens. */
 
 /* ----- Master ----- */
+/* "New account" bar: a tinted panel (not a white card) so it never looks like the grid's filter row */
 .addbar {
   display: grid;
   grid-template-columns: 1.4fr 1.1fr 1.1fr 1fr 0.8fr 1.2fr auto;
   gap: var(--sp-2);
-  align-items: end;
-  padding: var(--sp-3);
-  background: var(--surface);
-  border: 1px solid var(--border);
+  align-items: start; /* an error under one box does not shift the others */
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  background: color-mix(in srgb, var(--brand-soft) 55%, var(--surface));
+  border: 1px solid var(--tonal-border);
   border-radius: var(--radius-lg);
   flex: none;
 }
+.addbar-title {
+  grid-column: 1 / -1;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tonal-text);
+}
 .addbar .field {
   margin: 0;
+}
+.addbar .field > label {
+  line-height: 16px; /* fixed, so the Add button can line up with the boxes */
+}
+.addbar input:not([aria-invalid="true"]) {
+  background: var(--surface);
+}
+.addbar > button {
+  align-self: start;
+  margin-top: 19px; /* label 16px + field gap 3px */
+}
+@media (max-width: 1100px) {
+  .addbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 /* "Already in Master": dropdown under the add bar, so the grid below never jumps while typing */
@@ -1660,7 +1684,8 @@
 }
 .toolbar.tb-grid .stat {
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: 13ch; /* room for "99,999 accounts": switching lists does not shift the toolbar */
+  font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1672,4 +1697,43 @@
 }
 .toolbar.tb-grid .grow {
   flex: 1 1 0;
+}
+
+/* ---- Segmented switch (e.g. Saved | One-off): one choice, always visible ---- */
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--control-h);
+  padding: 2px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.seg > button.ghost {
+  height: calc(var(--control-h) - 6px);
+  padding: 0 var(--sp-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+.seg > button.ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  color: var(--text);
+}
+.seg > button.ghost[aria-pressed="true"],
+.seg > button.ghost[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+  box-shadow: var(--shadow-1);
+}
+
+/* A toolbar button that opens a panel looks pressed while the panel is open (e.g. Add account) */
+.toolbar button[aria-expanded="true"]:not(.caret) {
+  background: var(--btn-bg-active);
+  border-color: var(--btn-border-hover);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 15%, transparent);
 }

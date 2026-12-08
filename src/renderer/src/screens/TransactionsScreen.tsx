@@ -32,12 +32,27 @@ const W: Record<string, number> = {
   amount_paise: 130,
   utr: 160,
   notes: 210,
-  report_count: 90,
+  report_count: 112,
 };
+/** Short example inside the filter box. Full help is in TIP (shown on hover). */
 const HINT: Record<string, string> = {
-  entry_date: "yyyy-mm or >dd/mm/yyyy",
-  amount_paise: ">5000 or 100..500",
-  report_count: "0 = none yet",
+  entry_date: "e.g. 2026-04",
+  amount_paise: "e.g. >5000",
+  report_count: "e.g. 0",
+};
+const TIP: Record<string, string> = {
+  entry_date:
+    "2026-04 = one month, 2026 = one year\n>01/04/2026 = after a date, <01/04/2026 = before\n01/04/2026..30/04/2026 = between two dates",
+  amount_paise:
+    "5000 = exact amount\n>5000 = more than, <5000 = less than\n100..500 = between two amounts",
+  report_count: "0 = no report yet\n>0 = has a report\n2 = in exactly 2 reports",
+};
+/** How spare width is shared on wide screens. Other columns keep their width. */
+const GROW: Record<string, number> = {
+  payee: 2,
+  bank: 1.5,
+  branch: 1,
+  notes: 1,
 };
 const ALWAYS = ["payee", "amount_paise"];
 
@@ -127,6 +142,8 @@ export default function TransactionsScreen({
         align: k === "amount_paise" ? ("right" as const) : undefined,
         editable: !picker && TX_EDITABLE.includes(k),
         hint: HINT[k],
+        tip: TIP[k],
+        grow: GROW[k],
       })),
       ...custom.map((c) => ({
         key: c.key,
@@ -140,6 +157,7 @@ export default function TransactionsScreen({
         w: W.report_count,
         align: "right" as const,
         hint: HINT.report_count,
+        tip: TIP.report_count,
       },
     ],
     [labels, custom, picker],
@@ -275,14 +293,12 @@ export default function TransactionsScreen({
           value={g.q}
           onChange={(e) => g.setQ(e.target.value)}
         />
-        {g.hasFilters && (
-          <button className="ghost small" onClick={g.clearFilters}>
-            Clear filters
-          </button>
-        )}
-        <span className="grow" />
         <div style={{ position: "relative" }}>
-          <button onClick={() => setColsOpen((o) => !o)}>
+          <button
+            aria-haspopup="true"
+            aria-expanded={colsOpen}
+            onClick={() => setColsOpen((o) => !o)}
+          >
             Columns <Icon name="down" className="ic-inline" />
           </button>
           {colsOpen && (
@@ -308,6 +324,12 @@ export default function TransactionsScreen({
             </>
           )}
         </div>
+        {g.hasFilters && (
+          <button className="ghost small" onClick={g.clearFilters}>
+            Clear filters
+          </button>
+        )}
+        <span className="grow" />
 
         {!picker && (
           <div className="splitbtn">

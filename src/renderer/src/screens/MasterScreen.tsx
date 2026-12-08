@@ -18,14 +18,42 @@ import ImportPanel from "./ImportPanel";
 import { Toast, useToast } from "@/components/Toast";
 import { useConfirmFlow } from "@/lib/useConfirmFlow";
 import { useGridData } from "@/lib/useGridData";
+import Field from "@/components/Field";
+
+/** Boxes that must be filled before an account can be added (the backend checks them too). */
+const REQUIRED: readonly string[] = ["payee", "account_no"];
+
+/** Whether the "New account" bar is open. App-wide (not per unit); only "1" or "0" is stored. */
+const ADD_OPEN_KEY = "bk-accounts-add-open";
+function readAddOpen() {
+  try {
+    return localStorage.getItem(ADD_OPEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function saveAddOpen(open: boolean) {
+  try {
+    localStorage.setItem(ADD_OPEN_KEY, open ? "1" : "0");
+  } catch {
+    /* storage unavailable: ignore */
+  }
+}
 
 const W: Record<string, number> = {
-  payee: 230,
+  payee: 240,
   account_no: 170,
-  bank: 180,
+  bank: 190,
   branch: 160,
   ifsc: 120,
-  remarks: 240,
+  remarks: 200,
+};
+/** How spare width is shared on wide screens. Account No, IFSC and custom columns keep their width. */
+const GROW: Record<string, number> = {
+  payee: 2,
+  bank: 1.5,
+  branch: 1,
+  remarks: 1,
 };
 
 const blank = (): Record<string, string> => ({
@@ -63,6 +91,10 @@ export default function MasterScreen({
   const [oneOff, setOneOff] = useState(false);
   const [custom, setCustom] = useState<CustomColumn[]>([]);
   const [form, setForm] = useState(blank());
+  const [errs, setErrs] = useState<Record<string, string>>({}); // inline errors under the add-bar boxes
+  const [addOpen, setAddOpen] = useState(readAddOpen); // closed by default
+  const barRef = useRef<HTMLDivElement>(null);
+  const toolRef = useRef<HTMLDivElement>(null);
   const [nameDlg, setNameDlg] = useState(false);
   const [fixRow, setFixRow] = useState<Account | null>(null);
   const [histRow, setHistRow] = useState<Account | null>(null);
@@ -127,6 +159,7 @@ export default function MasterScreen({
         key: k,
         label: labels[k],
         w: W[k],
+        grow: GROW[k],
         editable: k === "remarks",
       })),
       ...custom.map((c) => ({
@@ -198,10 +231,46 @@ export default function MasterScreen({
     return true;
   }
 
+  /** Open or close the "New account" bar and remember it for next time. Typed text is kept. */
+  function setAdd(open: boolean) {
+    setAddOpen(open);
+    saveAddOpen(open);
+    if (open) requestAnimationFrame(() => first.current?.focus());
+    else {
+      reqId.current++;
+      setMatch(null);
+      setErrs({});
+    }
+  }
+  // Ctrl+N opens (or focuses) the "New account" bar, only while this tab is on screen and no dialog is open
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      if (e.key.toLowerCase() !== "n") return;
+      if (oneOff || !toolRef.current?.offsetParent) return; // tab hidden or import open
+      if (document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      if (addOpen) first.current?.focus();
+      else setAdd(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [addOpen, oneOff]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const focusField = (k: string) =>
+    barRef.current
+      ?.querySelector<HTMLInputElement>(`[data-k="${k}"]`)
+      ?.focus();
+
   async function add() {
-    if (!form.payee.trim()) {
-      show("Beneficiary name is required", { tone: "error" });
-      first.current?.focus();
+    const miss: Record<string, string> = {};
+    for (const k of ACCOUNT_KEYS)
+      if (REQUIRED.includes(k) && !form[k].replace(/\s/g, ""))
+        miss[k] = `Fill in ${labels[k]}`;
+    const keys = Object.keys(miss);
+    if (keys.length) {
+      setErrs(miss);
+      focusField(keys[0]);
       return;
     }
     const r = await withConfirm(
@@ -215,9 +284,14 @@ export default function MasterScreen({
     );
     if (!r) return;
     if (!r.ok) {
-      show(r.error ?? "Could not add", { tone: "error" });
+      // a problem with one box (e.g. a wrong IFSC) shows under that box; anything else as a toast
+      if (r.field && r.field in form) {
+        setErrs({ [r.field]: r.error ?? "Check this value" });
+        focusField(r.field);
+      } else show(r.error ?? "Could not add", { tone: "error" });
       return;
     }
+    setErrs({});
     setForm(blank());
     show(`Added ${r.data!.payee}`);
     g.reload();
@@ -250,11 +324,10 @@ export default function MasterScreen({
 
   return (
     <>
-      <div className="toolbar tb-grid">
+      <div className="toolbar tb-grid" ref={toolRef}>
         <h2>{title}</h2>
         <span className="stat">
-          <b>{g.total.toLocaleString("en-IN")}</b>{" "}
-          {oneOff ? "one-off accounts" : "accounts"}
+          <b>{g.total.toLocaleString("en-IN")}</b> accounts
         </span>
         <input
           type="search"
@@ -263,23 +336,48 @@ export default function MasterScreen({
           value={g.q}
           onChange={(e) => g.setQ(e.target.value)}
         />
+        <div className="seg" role="group" aria-label="Which accounts to show">
+          <button
+            type="button"
+            className="ghost"
+            aria-pressed={!oneOff}
+            onClick={() => setOneOff(false)}
+            title={`Accounts saved in ${title}`}
+          >
+            Saved
+          </button>
+          <button
+            type="button"
+            className="ghost"
+            aria-pressed={oneOff}
+            onClick={() => setOneOff(true)}
+            title="Accounts typed on the Entry screen with “Save to master” switched off"
+          >
+            One-off
+          </button>
+        </div>
         {g.hasFilters && (
           <button className="ghost small" onClick={g.clearFilters}>
             Clear filters
           </button>
         )}
         <span className="grow" />
-        <label
-          className="check"
-          title="Accounts typed on the Entry screen with “Save to master” switched off"
+        <button
+          type="button"
+          disabled={oneOff}
+          aria-expanded={addOpen && !oneOff}
+          onClick={() => setAdd(!addOpen)}
+          title={
+            oneOff
+              ? "Switch to Saved to add an account"
+              : addOpen
+                ? "Close the New account box (Esc)"
+                : "Add a new account (Ctrl+N)"
+          }
         >
-          <input
-            type="checkbox"
-            checked={oneOff}
-            onChange={(e) => setOneOff(e.target.checked)}
-          />{" "}
-          Show one-off accounts
-        </label>
+          <Icon name="add" />
+          Add account
+        </button>
         <div className="splitbtn">
           <button className="tonal" onClick={() => setMode("import")}>
             <Icon name="import" />
@@ -338,7 +436,7 @@ export default function MasterScreen({
       </div>
       {undo.strip}
 
-      {!oneOff && (
+      {!oneOff && addOpen && (
         <div
           className="mm-wrap"
           onFocus={(e) =>
@@ -351,37 +449,57 @@ export default function MasterScreen({
         >
           <div
             className="addbar"
+            ref={barRef}
+            role="group"
+            aria-label="New account"
             onKeyDown={(e) => {
-              if (e.key === "Enter") addWithAction();
-              else if (e.key === "Escape" && match) {
-                reqId.current++;
-                setMatch(null);
+              if (e.key === "Enter") {
+                e.preventDefault(); // stops Enter on the Add button from adding twice
+                addWithAction();
+              } else if (e.key === "Escape") {
+                if (match) {
+                  reqId.current++;
+                  setMatch(null);
+                } else setAdd(false);
               }
             }}
           >
+            <span className="addbar-title" aria-hidden="true">
+              New account
+            </span>
             {ACCOUNT_KEYS.map((k, i) => (
-              <div className="field" key={k}>
-                <label>
-                  {labels[k]}
-                  {k === "payee" ? " *" : ""}
-                </label>
+              <Field
+                key={k}
+                label={
+                  <>
+                    {labels[k]}
+                    {REQUIRED.includes(k) && <span aria-hidden="true"> *</span>}
+                  </>
+                }
+                error={errs[k]}
+              >
                 <input
                   ref={i === 0 ? first : undefined}
                   data-k={k}
                   value={form[k]}
+                  aria-required={REQUIRED.includes(k) || undefined}
                   autoComplete="off"
                   spellCheck={false}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      [k]:
-                        k === "ifsc"
-                          ? e.target.value.toUpperCase()
-                          : e.target.value,
-                    }))
-                  }
+                  onChange={(e) => {
+                    const v =
+                      k === "ifsc"
+                        ? e.target.value.toUpperCase()
+                        : e.target.value;
+                    setForm((f) => ({ ...f, [k]: v }));
+                    if (errs[k])
+                      setErrs((x) => {
+                        const n = { ...x };
+                        delete n[k];
+                        return n;
+                      });
+                  }}
                 />
-              </div>
+              </Field>
             ))}
             <button className="primary" onClick={addWithAction}>
               Add

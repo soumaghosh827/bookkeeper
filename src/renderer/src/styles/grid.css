@@ -97,6 +97,7 @@
 }
 .dg-th.r {
   justify-content: flex-end;
+  padding-right: var(--sp-4); /* keeps numbers clear of the next column's left-aligned text */
 }
 .dg-th .ind {
   display: inline-flex;
@@ -109,14 +110,15 @@
 .dg-th.on {
   color: var(--text);
 }
+/* Filter row: light, slim boxes with only a bottom line, so it never looks like a form */
 .dg-headwrap .dg-filters {
   height: var(--filter-h);
   align-items: center;
-  background: var(--surface-sunken);
+  background: var(--surface-2);
   border-top: 1px solid var(--border);
 }
 .dg-headwrap .dg-filters:hover {
-  background: var(--surface-sunken);
+  background: var(--surface-2);
 }
 .dg-fl {
   position: relative;
@@ -126,23 +128,36 @@
 }
 .dg .dg-headwrap .dg-fl input {
   height: calc(var(--filter-h) - 8px);
-  padding: 0 6px 0 26px;
+  padding: 0 6px 0 22px;
   font-size: var(--fs-sm);
-  background: var(--surface);
-  border-radius: var(--radius);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   text-overflow: ellipsis;
 }
+.dg .dg-headwrap .dg-fl input:hover {
+  border-bottom-color: var(--input-border);
+}
+.dg .dg-headwrap .dg-fl input:focus,
+.dg .dg-headwrap .dg-fl input:focus-visible {
+  background: var(--surface);
+  border-bottom-color: var(--focus);
+  box-shadow: inset 0 -1px 0 var(--focus);
+  outline: none;
+}
+/* a filter in use stays tinted, so it is easy to see which columns are filtered */
 .dg .dg-headwrap .dg-fl input:not(:placeholder-shown) {
   padding-right: 24px;
-  border-color: var(--brand);
+  border-bottom-color: var(--brand);
   background: var(--brand-soft);
   color: var(--text);
 }
 .dg-fl .dg-fl-ico {
   position: absolute;
-  left: 12px;
-  width: 13px;
-  height: 13px;
+  left: 9px;
+  width: 12px;
+  height: 12px;
   color: var(--text-faint);
   pointer-events: none;
 }
@@ -161,6 +176,28 @@
 .dg-fl button.dg-fl-clear .ic {
   width: 12px;
   height: 12px;
+}
+/* cell under select-all: blends with the row, holds "Clear all column filters" when any is on */
+.dg-fl-all {
+  display: grid;
+  place-items: center;
+}
+.dg-fl-all button.dg-fl-clear-all {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+.dg-fl-all button.dg-fl-clear-all:hover:not(:disabled) {
+  color: var(--text);
+}
+.dg-fl-all button.dg-fl-clear-all .ic {
+  width: 14px;
+  height: 14px;
 }
 .dg-chk {
   display: grid;
@@ -256,6 +293,7 @@
 .dg input.cell.r {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  padding-right: var(--sp-4);
 }
 .dg input.cell.ro {
   color: var(--text-muted);

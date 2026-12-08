@@ -54,6 +54,16 @@ export default function App() {
   const [pendingTab, setPendingTab] = useState<Tab | null>(null); // tab waiting for "discard?" answer
   const { toast, show, hide } = useToast();
 
+  // DEV ONLY: fire toasts from DevTools, e.g. bkToast("Saved") or bkToast("Bad", { tone: "error" })
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const w = window as unknown as { bkToast?: typeof show };
+    w.bkToast = show;
+    return () => {
+      delete w.bkToast;
+    };
+  }, [show]);
+
   const bumpMaster = useCallback(() => setMasterV((v) => v + 1), []);
   const bumpTx = useCallback(() => setTxV((v) => v + 1), []);
 

@@ -19,7 +19,12 @@ import TemplatesScreen from "./screens/TemplatesScreen";
 import SettingsScreen from "./screens/SettingsScreen";
 import NameDialog from "./components/NameDialog";
 import { Toast, useToast } from "./components/Toast";
-import { applyTheme, applyThemeHint, saveThemeHint } from "./lib/theme";
+import {
+  applyTheme,
+  applyThemeHint,
+  readThemeHint,
+  saveThemeHint,
+} from "./lib/theme";
 import Icon, { type IconName } from "./components/Icon";
 import AskDialog from "./components/AskDialog";
 import ReportsScreen from "./screens/ReportsScreen";
@@ -75,10 +80,11 @@ export default function App() {
     ]);
     setUseCheque(uc === "1");
     setMasterName(mn || "Master"); // per unit: a unit without a custom name shows the default
-    setTheme(th ?? "light");
+    const t = readThemeHint() ?? th ?? "light"; // app-wide: the saved hint wins, the unit pref is only a first-run fallback
+    setTheme(t);
     setDensity(de ?? "comfortable");
-    applyTheme(th, de);
-    saveThemeHint(th ?? "light"); // keeps the hint in sync with the unit just unlocked
+    applyTheme(t, de);
+    saveThemeHint(t);
   }, []);
   const loadUnit = useCallback(async () => {
     setUnit(await window.api.units.current());
@@ -181,8 +187,7 @@ export default function App() {
     setTheme(t);
     setDensity(d);
     applyTheme(t, d);
-    saveThemeHint(t);
-    window.api.prefs.set("theme", t);
+    saveThemeHint(t); // theme is app-wide: no per-unit save
     window.api.prefs.set("density", d);
   };
   const changeMasterName = async (n: string) => {
@@ -299,6 +304,14 @@ export default function App() {
         ))}
         <span className="nav-slider still" ref={barRef} aria-hidden="true" />
         <span className="spacer" />
+        <button
+          className="nav-theme"
+          onClick={() => changeTheme(theme === "dark" ? "light" : "dark", density)}
+          title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+          aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+        >
+          <Icon name={theme === "dark" ? "sun" : "moon"} />
+        </button>
         <button className="end" onClick={lock} title="Lock the app">
           <Icon name="lock" />
           Lock

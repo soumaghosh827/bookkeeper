@@ -739,7 +739,7 @@ export default function EntryScreen({
             </span>
             <span style={{ flex: 1 }} />
             <button className="small" onClick={() => setPickerOpen(true)}>
-              Add existing…
+              Add existing
             </button>
             <button
               className="small danger"
@@ -754,7 +754,7 @@ export default function EntryScreen({
               <div className="pvempty">
                 Transactions you save appear here.
                 <br />
-                Use <b>Add existing…</b> to put earlier transactions in the
+                Use <b>Add existing</b> to put earlier transactions in the
                 list.
               </div>
             ) : (

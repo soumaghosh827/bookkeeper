@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Account, ConfirmKind } from '@shared/types'
 import { formatPaise, parseAmount, rupeesInWords } from '@shared/format'
 import Modal from './Modal'
+import Field from './Field'
 
 export interface DialogInfo {
   kinds: ConfirmKind[]
@@ -22,6 +23,7 @@ const TEXT: Record<ConfirmKind, string> = {
 
 export default function ConfirmDialog({ info, onResult }: { info: DialogInfo; onResult: (ok: boolean) => void }) {
   const [typed, setTyped] = useState('')
+  const [tried, setTried] = useState(false) // Enter pressed with a wrong amount
   const high = info.kinds.includes('highValue')
   const p = parseAmount(typed)
   const typedOk = !high || (p.ok && p.paise === info.amountPaise)
@@ -51,10 +53,24 @@ export default function ConfirmDialog({ info, onResult }: { info: DialogInfo; on
       {high && (
         <>
           <p className="big">₹{formatPaise(info.amountPaise ?? 0)}<br /><small>{rupeesInWords(info.amountPaise ?? 0)}</small></p>
-          <div className="field">
-            <label>Type the amount again to confirm</label>
-            <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && typedOk && onResult(true)} />
-          </div>
+          <Field
+            label="Type the amount again to confirm"
+            error={tried && !typedOk ? 'Amount does not match. Check and type it again.' : undefined}
+          >
+            <input
+              autoFocus
+              inputMode="decimal"
+              autoComplete="off"
+              spellCheck={false}
+              value={typed}
+              onChange={(e) => { setTyped(e.target.value); setTried(false) }}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return
+                if (typedOk) onResult(true)
+                else setTried(true)
+              }}
+            />
+          </Field>
         </>
       )}
     </Modal>

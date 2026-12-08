@@ -15,6 +15,7 @@
   background: var(--ink);
   color: var(--on-ink);
   flex: none;
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.07); /* separates the bar from the page in dark */
 }
 .nav button {
   height: auto;
@@ -40,7 +41,7 @@
 }
 .nav button.active .ic {
   opacity: 1;
-  color: var(--brand);
+  color: var(--nav-accent);
 }
 .nav button:hover:not(:disabled) {
   background: var(--ink-hover);
@@ -74,7 +75,7 @@
   height: 3px;
   width: 0;
   border-radius: 2px 2px 0 0;
-  background: var(--brand);
+  background: var(--nav-accent);
   pointer-events: none;
   transition:
     transform var(--dur-slide) var(--ease-out),
@@ -84,7 +85,7 @@
   transition: none;
 }
 .nav button:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--focus);
+  box-shadow: inset 0 0 0 2px var(--nav-accent);
 }
 .nav .spacer {
   flex: 1;
@@ -213,6 +214,28 @@
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.7);
 }
+/* theme toggle: square icon button, same height as Lock, quiet until hovered */
+.nav .nav-theme {
+  align-self: center;
+  width: calc(var(--control-h) - 2px);
+  height: calc(var(--control-h) - 2px);
+  padding: 0;
+  justify-content: center;
+  color: var(--on-ink-muted);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+.nav .nav-theme .ic {
+  opacity: 1;
+}
+.nav .nav-theme:hover:not(:disabled) {
+  color: var(--nav-accent);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid transparent;
+}
+.nav .nav-theme:focus-visible {
+  box-shadow: 0 0 0 2px var(--nav-accent);
+}
 .badge {
   display: inline-block;
   min-width: 18px;
@@ -339,10 +362,34 @@
   margin-bottom: var(--sp-3);
   min-width: 0;
 }
-.field > label {
+.field > label,
+.field > .field-label {
   font-size: var(--fs-sm);
   color: var(--text-muted);
   font-weight: var(--fw-medium);
+}
+/* help under a control: muted (5.2:1), never faint, so it stays readable in Compact */
+.field-hint {
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.field-error {
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--danger);
+  font-weight: var(--fw-medium);
+}
+/* same specificity as the base input rule; layout.css loads later, so this wins */
+.field input[aria-invalid="true"],
+.field select[aria-invalid="true"],
+.field textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.field input[aria-invalid="true"]:focus-visible,
+.field select[aria-invalid="true"]:focus-visible,
+.field textarea[aria-invalid="true"]:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 25%, transparent);
 }
 .row {
   display: flex;
@@ -567,12 +614,25 @@ button.dlg-x:disabled {
   background: var(--surface-sunken);
 }
 
-/* sign-in: split screen (tokens only, so both themes work) */
+/* sign-in: one centred card on the ink background (tokens only, both themes) */
 .login {
+  position: relative;
   height: 100%;
+  overflow-y: auto;
   display: grid;
-  grid-template-columns: minmax(300px, 42%) 1fr;
-  animation: login-in 320ms ease-out both;
+  justify-items: center;
+  align-content: safe center;
+  gap: var(--sp-4);
+  padding: var(--sp-6) var(--sp-4);
+  color: var(--text);
+  background:
+    radial-gradient(
+      900px 520px at 50% -8%,
+      color-mix(in srgb, var(--nav-accent) 10%, transparent),
+      transparent 65%
+    ),
+    linear-gradient(180deg, var(--ink-hover), var(--ink) 60%);
+  animation: login-in 260ms var(--ease-out) both;
 }
 @keyframes login-in {
   from {
@@ -582,91 +642,173 @@ button.dlg-x:disabled {
     opacity: 1;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .login {
-    animation: none;
+.login-card {
+  width: 400px;
+  max-width: 100%;
+  padding: 28px 32px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.32),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+}
+/* wrong password: short sideways shake (off when reduced motion is on) */
+.login-card.shake {
+  animation: login-shake 320ms var(--ease-out);
+}
+@keyframes login-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
   }
 }
-.login-brand {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: var(--sp-6);
-  color: var(--on-ink);
-  background:
-    repeating-linear-gradient(
-      0deg,
-      transparent 0 31px,
-      color-mix(in srgb, var(--on-ink) 6%, transparent) 31px 32px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 31px,
-      color-mix(in srgb, var(--on-ink) 4%, transparent) 31px 32px
-    ),
-    linear-gradient(160deg, var(--ink-hover), var(--ink) 70%);
-}
-.login-logo {
-  display: block;
-  width: 56px;
-  height: 56px;
-  margin-bottom: var(--sp-4);
-}
-.login-brand h1 {
-  margin: 0 0 var(--sp-2);
-  font-size: 28px;
-}
-.login-tagline {
-  margin: 0;
-  font-size: var(--fs-lg);
-  color: var(--on-ink-muted);
-}
-.login-points {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--sp-3);
-}
-.login-points li {
+
+/* brand row */
+.login-head {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-5);
 }
-.login-points li::before {
-  content: "";
+.login-logo {
   flex: none;
-  width: 6px;
-  height: 6px;
+  width: 44px;
+  height: 44px;
+}
+.login-head h1 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+.login-head p {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.login-title {
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-lg);
+}
+.login-card .muted {
+  margin-bottom: var(--sp-4);
+}
+
+/* unit field: a plain wrapper (like .pw-wrap) so the native <select> gets exactly the same border, radius and focus ring as the password input */
+.login-unit {
+  position: relative;
+  width: 100%;
+}
+.login-unit .dot {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
   border-radius: 50%;
   background: var(--brand);
+  pointer-events: none;
 }
-.login-version {
-  font-size: var(--fs-xs);
-  color: var(--on-ink-muted);
+.login-unit select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 40px;
+  padding: 0 38px 0 32px;
+  font-weight: var(--fw-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.login-main {
-  display: grid;
-  place-items: center;
-  padding: var(--sp-5);
-  overflow-y: auto;
+/* match the password input: its grey border stays on focus (only the soft ring shows) */
+.login-unit select:focus,
+.login-unit select:focus-visible {
+  border-color: var(--input-border);
+}
+.login-unit .ic {
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.login-unit option {
+  color: var(--text);
   background: var(--surface);
 }
-.auth {
-  width: 380px;
-  max-width: 100%;
+/* single unit: same row, read-only (no chevron, no hover) */
+.login-unit.is-static {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 13px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-weight: var(--fw-medium);
+}
+.login-unit.is-static .dot {
+  position: static;
+  flex: none;
+  margin-top: 0;
+}
+.login-unit .unit-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* label row: "Password" left, "Forgot password?" right */
+.login-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: 4px;
+}
+.login-label label {
+  margin: 0;
+}
+.login-label a {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+.login-label a:hover {
+  color: var(--brand-text);
+}
+
+/* taller, calmer inputs on the card */
+.login-card input:not([type="checkbox"]):not([type="radio"]) {
+  height: 40px;
 }
 .pw-wrap {
   position: relative;
 }
 .pw-wrap input {
-  padding-right: calc(var(--control-h) + 2px);
+  padding-right: 42px;
 }
 .pw-eye {
   position: absolute;
   top: 0;
   right: 0;
-  width: var(--control-h);
+  width: 40px;
+  height: 40px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -679,23 +821,38 @@ button.dlg-x:disabled {
   border-color: transparent;
   color: var(--text);
 }
-.caps-warn {
-  margin: var(--sp-1) 0 0;
+.login input.bad {
+  border-color: var(--danger);
+}
+.login input.bad:focus-visible {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent);
+}
+
+/* fixed-height message slot: errors / Caps Lock never move anything */
+.login-msg {
+  min-height: 20px;
+  margin: 0 0 var(--sp-2);
   font-size: var(--fs-sm);
+  line-height: 20px;
   color: var(--warn);
 }
-@media (max-width: 760px) {
-  .login {
-    grid-template-columns: 1fr;
-  }
-  .login-brand {
-    display: none;
-  }
+.login-msg.is-err {
+  color: var(--danger);
 }
-.auth h3 {
-  margin-bottom: var(--sp-3);
+.login-card button.login-go {
+  width: 100%;
+  height: 42px;
+  font-size: var(--fs-lg);
 }
-.auth .rk {
+.login-alt {
+  margin: var(--sp-3) 0 0;
+  text-align: center;
+  font-size: var(--fs-sm);
+}
+
+/* recovery key screen */
+.login .rk {
   font: 600 19px/1.5 var(--font-mono);
   letter-spacing: 1px;
   padding: var(--sp-3);
@@ -704,4 +861,45 @@ button.dlg-x:disabled {
   border-radius: var(--radius);
   text-align: center;
   user-select: all;
+}
+.login-keyacts {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0;
+}
+.login-saved {
+  margin-bottom: var(--sp-3);
+}
+
+/* under the card + corner theme toggle (sit on the ink background) */
+.login-foot {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--on-ink-muted);
+}
+.login-theme {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-3);
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--on-ink-muted);
+}
+.login-theme:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: transparent;
+  color: var(--nav-accent);
+}
+.login-theme:focus-visible {
+  box-shadow: 0 0 0 2px var(--nav-accent);
 }

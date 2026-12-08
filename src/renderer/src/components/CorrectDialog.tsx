@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { LOCK_DAYS, canCorrectFreely } from "@shared/rules";
 import Modal from "./Modal";
+import Field from "./Field";
 
 export interface CorrectAuth {
   password?: string;
@@ -21,6 +22,9 @@ export interface CorrectField {
   /** Defaults to trimming the text. */
   parse?: (text: string) => { value: unknown } | { error: string };
 }
+
+/** Where an error belongs: a field key, "reason", "password", or undefined = general (shown at the bottom). */
+type ErrAt = string | undefined;
 
 /** onSubmit returns: true = saved (close), false = user cancelled a confirmation (stay open), string = error to show. */
 export default function CorrectDialog({
@@ -47,7 +51,19 @@ export default function CorrectDialog({
   const [reason, setReason] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
+  const [errAt, setErrAt] = useState<ErrAt>();
   const [busy, setBusy] = useState(false);
+
+  const fail = (msg: string, at?: ErrAt) => {
+    setErr(msg);
+    setErrAt(at);
+  };
+  /** Error text for one place, or undefined. */
+  const errFor = (at: string) => (err && errAt === at ? err : undefined);
+  /** Typing in the field that has the error clears it. */
+  const clearIf = (at: string) => {
+    if (errAt === at) fail("");
+  };
 
   async function go() {
     if (busy) return;
@@ -55,21 +71,21 @@ export default function CorrectDialog({
     for (const f of fields) {
       const t = texts[f.key] ?? "";
       const p = f.parse ? f.parse(t) : { value: t.trim() };
-      if ("error" in p) return setErr(p.error);
+      if ("error" in p) return fail(p.error, f.key);
       if (p.value !== f.value) changes[f.key] = p.value;
     }
-    if (!Object.keys(changes).length) return setErr("Nothing has changed");
-    if (needsAuth && !reason.trim()) return setErr("Please give a reason");
-    if (needsAuth && !password) return setErr("Please enter your password");
+    if (!Object.keys(changes).length) return fail("Nothing has changed");
+    if (needsAuth && !reason.trim()) return fail("Please give a reason", "reason");
+    if (needsAuth && !password) return fail("Please enter your password", "password");
     setBusy(true);
-    setErr("");
+    fail("");
     const r = await onSubmit(
       changes,
       needsAuth ? { password, reason: reason.trim() } : {},
     );
     setBusy(false);
     if (r === true) onClose();
-    else if (typeof r === "string") setErr(r);
+    else if (typeof r === "string") fail(r);
   }
   const enter = (e: React.KeyboardEvent) => e.key === "Enter" && go();
 
@@ -88,20 +104,27 @@ export default function CorrectDialog({
     >
       <p>{subject}</p>
       {fields.map((f, i) => (
-        <div className="field" key={f.key}>
-          <label>
-            {f.label} <span className="muted">(was {f.was})</span>
-          </label>
+        <Field
+          key={f.key}
+          label={
+            <>
+              {f.label} <span className="muted">(was {f.was})</span>
+            </>
+          }
+          error={errFor(f.key)}
+        >
           <input
             autoFocus={i === 0}
             maxLength={f.maxLength}
+            autoComplete="off"
             value={texts[f.key] ?? ""}
-            onChange={(e) =>
-              setTexts((t) => ({ ...t, [f.key]: e.target.value }))
-            }
+            onChange={(e) => {
+              setTexts((t) => ({ ...t, [f.key]: e.target.value }));
+              clearIf(f.key);
+            }}
             onKeyDown={enter}
           />
-        </div>
+        </Field>
       ))}
       {needsAuth && (
         <>
@@ -109,27 +132,36 @@ export default function CorrectDialog({
             This {noun} is more than {LOCK_DAYS} days old. Enter a reason and
             your password. The change is recorded in its history.
           </div>
-          <div className="field">
-            <label>Reason</label>
+          <Field label="Reason" error={errFor("reason")}>
             <input
               maxLength={300}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                clearIf("reason");
+              }}
               onKeyDown={enter}
             />
-          </div>
-          <div className="field">
-            <label>Password</label>
+          </Field>
+          <Field label="Password" error={errFor("password")}>
             <input
               type="password"
+              autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                clearIf("password");
+              }}
               onKeyDown={enter}
             />
-          </div>
+          </Field>
         </>
       )}
-      {err && <p className="error">{err}</p>}
+      {err && !errAt && (
+        <p className="error" role="alert">
+          {err}
+        </p>
+      )}
     </Modal>
   );
 }

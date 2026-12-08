@@ -139,12 +139,13 @@
   border: 0;
   padding: 0;
   height: auto;
-  color: var(--brand);
+  color: var(--brand-text);
   margin-bottom: var(--sp-3);
 }
 .moretoggle:hover:not(:disabled) {
   background: none;
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .savebar {
   display: flex;
@@ -577,7 +578,7 @@
   border-radius: 9px;
   font-size: var(--fs-xs);
   background: var(--brand-soft);
-  color: var(--brand);
+  color: var(--brand-text);
 }
 .pp-kind.xlsx {
   background: var(--ok-soft);
@@ -979,7 +980,7 @@
 }
 .tplorigin.mapped {
   background: var(--brand-soft);
-  color: var(--brand);
+  color: var(--brand-text);
 }
 .wordflows {
   display: grid;

@@ -309,7 +309,7 @@ function Units({
         </div>
       ))}
       <button style={{ marginTop: 8 }} onClick={() => setDlg({ kind: "new" })}>
-        Add unit…
+        Add unit
       </button>
       {dlg?.kind === "new" && (
         <NewUnitDialog

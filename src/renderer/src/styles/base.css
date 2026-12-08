@@ -33,9 +33,20 @@ h3 {
 p {
   margin: 0 0 var(--sp-2);
 }
+/* links: quiet green text, underline only on hover */
 a {
-  color: var(--brand);
+  color: var(--brand-text);
   cursor: pointer;
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+a:hover {
+  text-decoration: underline;
+}
+a:focus-visible {
+  outline: none;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--ring);
 }
 small,
 .muted {
@@ -71,9 +82,10 @@ kbd {
   border-radius: var(--radius-sm);
   background: var(--surface);
 }
+/* text selection: brand fill with its own readable text colour in both themes */
 ::selection {
-  background: var(--focus);
-  color: #fff;
+  background: var(--brand);
+  color: var(--on-brand);
 }
 
 input,
@@ -90,7 +102,7 @@ textarea {
   height: var(--control-h);
   padding: 0 var(--sp-2);
   background: var(--surface);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--input-border);
   border-radius: var(--radius);
   transition:
     border-color var(--motion),
@@ -100,6 +112,12 @@ textarea {
   height: auto;
   padding: var(--sp-2);
   resize: vertical;
+}
+select {
+  cursor: pointer;
+}
+select:disabled {
+  cursor: not-allowed;
 }
 input:focus-visible,
 select:focus-visible,
@@ -172,10 +190,19 @@ button:focus-visible {
   outline: none;
   box-shadow: var(--ring);
 }
+/* disabled (generic): ghost, link and custom buttons just fade */
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
   box-shadow: none;
+}
+/* disabled (boxed standard buttons): always neutral grey, never a faded colour,
+   so a disabled Generate report can't be mistaken for an active one */
+button:where(:not([class]), [class=""], .primary, .small, .danger, .tonal, .icon):not(.ghost, .linkbtn, .nav button, .toast button, .dg-act button):disabled {
+  opacity: 1;
+  background: var(--disabled-bg);
+  border-color: var(--disabled-border);
+  color: var(--disabled-text);
 }
 button.primary {
   background: var(--brand);
@@ -222,14 +249,14 @@ button.icon {
   width: var(--control-h);
   padding: 0;
 }
-/* Text link that behaves like a button: no box, brand colour, underline on hover. Tokens only, so light and dark both work. */
+/* Text link that behaves like a button: no box, quiet green, underline on hover. */
 button.linkbtn {
   height: auto;
   padding: 2px 0;
   background: transparent;
   border: 0;
   border-radius: var(--radius-sm);
-  color: var(--brand);
+  color: var(--brand-text);
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   display: inline-flex;
@@ -238,12 +265,17 @@ button.linkbtn {
 }
 button.linkbtn:hover:not(:disabled) {
   background: transparent;
-  color: var(--brand-hover);
+  color: var(--brand-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* data values that are also clickable (Last / Next ref): read as data, green only on hover */
 button.linkbtn.mono {
   font-family: var(--font-mono);
+  color: var(--text);
+}
+button.linkbtn.mono:hover:not(:disabled) {
+  color: var(--brand-text);
 }
 .ic {
   width: var(--icon-size);

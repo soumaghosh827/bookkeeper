@@ -23,6 +23,8 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Undo2,
+  Sun,
+  Moon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -52,6 +54,8 @@ const ICONS = {
   import: ArrowDownToLine,
   export: ArrowUpFromLine,
   undo: Undo2,
+  sun: Sun,
+  moon: Moon,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

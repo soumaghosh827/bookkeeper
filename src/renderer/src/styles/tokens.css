@@ -4,6 +4,9 @@
    - Components never hard-code values; they reference var(--token).
    - Themes override tokens only: [data-theme="dark"], [data-density="compact"].
    - To add a theme: copy the dark block, rename it, set data-theme in Settings.
+   - Colour rule: one cool neutral ramp + ONE accent (brand green).
+     Green is for: primary action, active tab line, success / unit dot.
+     Green TEXT uses --brand-text and should be rare (not for links or data).
    ========================================================================== */
 :root {
   /* surfaces */
@@ -13,6 +16,7 @@
   --surface-sunken: #e9edf2;
   --border: #d9dee7;
   --border-strong: #b7c0cf;
+  --input-border: #8791a3; /* inputs only, 3.2:1 on white */
 
   /* text */
   --text: #17202f;
@@ -20,9 +24,10 @@
   --text-faint: #8691a4;
 
   /* brand: ledger green. Navigation ink is separate so the chrome stays calm. */
-  --brand: #0d7a63;
+  --brand: #0d7a63; /* filled buttons, active line */
   --brand-hover: #0a6552;
   --brand-soft: #dcf2ec;
+  --brand-text: #0a6b57; /* rare green text on surfaces */
   --on-brand: #ffffff;
   --ink: #0f2540;
   --ink-hover: #1a3659;
@@ -36,10 +41,15 @@
   --warn-soft: #fff3d1;
   --danger: #b3261e;
   --danger-soft: #fde9e7;
-  --focus: #2f7df0;
+  --focus: #0d7a63; /* focus ring follows the brand, no extra hue */
   --selected: #e5f1fe;
   --highlight: #ffe58a;
   --flash: #cdeede;
+
+  /* disabled: always neutral, never a faded brand colour */
+  --disabled-bg: #eef1f4;
+  --disabled-border: #dde2e9;
+  --disabled-text: #9aa3b2;
 
   /* paper: sketch pages in the plan preview stay white in every theme, like Word and Excel on Windows */
   --paper: #ffffff;
@@ -135,46 +145,53 @@
   --sp-3: 10px;
 }
 
+/* Dark: one cool neutral ramp, surfaces get LIGHTER as they rise
+   (page < top bar < card < raised < popover). Accent is softened, not neon. */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0e141d;
-  --surface: #151d29;
-  --surface-2: #1a2433;
-  --surface-sunken: #0f1722;
-  --border: #29364a;
-  --border-strong: #3a4a62;
-  --text: #e5eaf2;
-  --text-muted: #a2aec2;
-  --text-faint: #7886a0;
-  --brand: #2fb18f;
-  --brand-hover: #3cc19f;
-  --brand-soft: #143a31;
-  --on-brand: #06231b;
-  --ink: #0a1017;
-  --ink-hover: #17222f;
-  --on-ink: #e5eaf2;
-  --on-ink-muted: #8493aa;
-  --ok: #4cc58a;
-  --ok-soft: #13382a;
+  --bg: #0f141b;
+  --surface: #171e28;
+  --surface-2: #1c2430;
+  --surface-sunken: #0c1117;
+  --border: #2c3644;
+  --border-strong: #3c4758;
+  --input-border: #6b7788; /* inputs only, 3.7:1 on --surface */
+  --text: #e6e9ee; /* 13.8:1 on surface */
+  --text-muted: #9ba5b4; /* 6.7:1 */
+  --text-faint: #7a8595; /* 4.5:1 */
+  --brand: #3aa88a;
+  --brand-hover: #46b796;
+  --brand-soft: #15322b;
+  --brand-text: #74cfb2; /* 9:1, use sparingly */
+  --on-brand: #04201a; /* 5.8:1 on brand */
+  --ink: #121922; /* top bar + lock screen: one step above the page, not a darker slab */
+  --ink-hover: #1a2330;
+  --on-ink: #e6e9ee;
+  --on-ink-muted: #8e9aac;
+  --ok: #57c08e;
+  --ok-soft: #14352a;
   --warn: #e3b341;
   --warn-soft: #3a2f10;
-  --danger: #ff7b72;
-  --danger-soft: #42201f;
-  --focus: #6aa8ff;
-  --selected: #1b3350;
+  --danger: #f2847b;
+  --danger-soft: #3d2120;
+  --focus: #74cfb2;
+  --selected: #1a2e45;
   --highlight: #6b5a14;
   --flash: #17483a;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-pop: 0 10px 32px rgba(0, 0, 0, 0.6);
-  --btn-bg: #1f2a3a;
-  --btn-bg-hover: #263347;
-  --btn-bg-active: #2c3a50;
-  --btn-border: #3a4a62;
-  --btn-border-hover: #4b5d78;
-  --btn-shadow: 0 1px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --btn-shadow-primary: 0 1px 0 rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --tonal-bg: #143a31;
-  --tonal-bg-hover: #1a4a3e;
-  --tonal-border: #24604f;
-  --tonal-text: #5fd3b2;
+  --disabled-bg: #1c232e;
+  --disabled-border: #29323f;
+  --disabled-text: #6b7686;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-pop: 0 12px 36px rgba(0, 0, 0, 0.55);
+  --btn-bg: #1f2733;
+  --btn-bg-hover: #262f3c;
+  --btn-bg-active: #2c3644;
+  --btn-border: #374252;
+  --btn-border-hover: #465264;
+  --btn-shadow: 0 1px 0 rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --btn-shadow-primary: 0 1px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --tonal-bg: #15322b;
+  --tonal-bg-hover: #1b3f36;
+  --tonal-border: #275a4b;
+  --tonal-text: #74cfb2;
 }

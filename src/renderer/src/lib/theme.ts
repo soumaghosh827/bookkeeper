@@ -24,6 +24,14 @@ export function saveThemeHint(theme: string) {
     /* storage unavailable: ignore */
   }
 }
+export function readThemeHint(): string | null {
+  try {
+    const t = localStorage.getItem(THEME_KEY);
+    return t === "light" || t === "dark" ? t : null;
+  } catch {
+    return null;
+  }
+}
 export function applyThemeHint() {
   let t: string | null = null;
   try {

@@ -235,7 +235,10 @@ export default function MasterScreen({
   function setAdd(open: boolean) {
     setAddOpen(open);
     saveAddOpen(open);
-    if (open) requestAnimationFrame(() => first.current?.focus());
+    if (open)
+      requestAnimationFrame(() =>
+        first.current?.focus({ preventScroll: true }),
+      );
     else {
       reqId.current++;
       setMatch(null);
@@ -326,9 +329,6 @@ export default function MasterScreen({
     <>
       <div className="toolbar tb-grid" ref={toolRef}>
         <h2>{title}</h2>
-        <span className="stat">
-          <b>{g.total.toLocaleString("en-IN")}</b> accounts
-        </span>
         <input
           type="search"
           className="search"
@@ -336,6 +336,9 @@ export default function MasterScreen({
           value={g.q}
           onChange={(e) => g.setQ(e.target.value)}
         />
+        <span className="stat">
+          <b>{g.total.toLocaleString("en-IN")}</b> accounts
+        </span>
         <div className="seg" role="group" aria-label="Which accounts to show">
           <button
             type="button"
@@ -436,9 +439,9 @@ export default function MasterScreen({
       </div>
       {undo.strip}
 
-      {!oneOff && addOpen && (
+      {!oneOff && (
         <div
-          className="mm-wrap"
+          className={`mm-wrap addwrap${addOpen ? " open" : ""}`}
           onFocus={(e) =>
             setFocusKey((e.target as HTMLElement).dataset.k ?? null)
           }
@@ -447,6 +450,7 @@ export default function MasterScreen({
               setFocusKey(null);
           }}
         >
+          <div className="addwrap-in">
           <div
             className="addbar"
             ref={barRef}
@@ -504,6 +508,7 @@ export default function MasterScreen({
             <button className="primary" onClick={addWithAction}>
               Add
             </button>
+          </div>
           </div>
           {match && match.items.length > 0 && (
             <MasterMatchPanel

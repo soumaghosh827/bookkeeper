@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   AccField,
   ColumnMapping,
@@ -55,12 +55,12 @@ const CORE = [
 ] as const;
 const REQUIRED = ["payee", "account_no", "amount_paise"] as const;
 const KIND_LABEL: Record<Kind, string> = {
-  master_diff: "Differs from master",
-  file_conflict: "Conflict inside the file",
+  master_diff: "Different from saved",
+  file_conflict: "Rows do not agree",
   zero_amount: "Zero amount",
-  high_value: "High value",
-  look_alike: "Looks like an existing account",
-  unverified_no: "Long account number, not verified",
+  high_value: "Large amount",
+  look_alike: "May be a typo",
+  unverified_no: "Long number",
 };
 const KIND_CODE: Record<Kind, CaseCode> = {
   master_diff: "A01",
@@ -99,6 +99,34 @@ export default function TxImportDialog({
   const [reviewed, setReviewed] = useState(false);
   const [showRejected, setShowRejected] = useState(false);
   const [busy, setBusy] = useState(false);
+  const flashStop = useRef<() => void>();
+  useEffect(() => () => flashStop.current?.(), []);
+  const [activeSec, setActiveSec] = useState("");
+  const jumping = useRef(false); // while a chip click scrolls, the click decides
+  useEffect(() => {
+    let raf = 0;
+    const update = (e: Event) => {
+      if (jumping.current) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const secs = [...document.querySelectorAll<HTMLElement>(".imp-sec[id]")];
+        if (!secs.length) return;
+        const bar = document.querySelector(".imp-jump");
+        const line = (bar?.getBoundingClientRect().bottom ?? 0) + 24;
+        const t = e.target as HTMLElement;
+        const atEnd =
+          !!t.scrollHeight && t.scrollTop + t.clientHeight >= t.scrollHeight - 2;
+        let cur = secs[0];
+        for (const s of secs) if (s.getBoundingClientRect().top <= line) cur = s;
+        setActiveSec((atEnd ? secs[secs.length - 1] : cur).id);
+      });
+    };
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("scroll", update, true);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
   const [repeat, setRepeat] = useState<TxImportFileInfo | null>(null); // a file imported before, waiting for the person's choice
   const [err, setErr] = useState("");
   const [result, setResult] = useState<TxImportResult | null>(null);
@@ -169,7 +197,7 @@ export default function TxImportDialog({
       if (!r.ok) return setErr(r.error ?? "Check failed");
       setAn(r.data!);
       resetChoices();
-      setKinds(new Set());
+      setKinds(new Set<AmountKind>(["high_value"]));
       setMatchDef({});
       setMatchOv({});
       setReviewed(false);
@@ -341,22 +369,108 @@ export default function TxImportDialog({
         ? `${labels.notes} (of this transaction)`
         : labels[k];
 
-  const excTable = (list: TxImportException[], title: string, hint: string) =>
+  // jump bar: one button per review section that is on the page
+  const sections: { id: string; label: string; n?: number }[] = an
+    ? [
+        { id: "imp-sec-options", label: "Before you import" },
+        ...(matches.length
+          ? [
+              {
+                id: "imp-sec-matches",
+                label: "Repeated rows",
+                n: matches.length,
+              },
+            ]
+          : []),
+        ...(accGroups.length
+          ? [
+              {
+                id: "imp-sec-accounts",
+                label: "Check accounts",
+                n: accGroups.length,
+              },
+            ]
+          : []),
+        ...(txExc.length
+          ? [
+              {
+                id: "imp-sec-txchecks",
+                label: "Check amounts",
+                n: txExc.length,
+              },
+            ]
+          : []),
+        ...(an.rejectedCount > 0
+          ? [
+              {
+                id: "imp-sec-rejected",
+                label: "Error rows",
+                n: an.rejectedCount,
+              },
+            ]
+          : []),
+      ]
+    : [];
+  const jumpTo = (id: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    flashStop.current?.(); // clears any earlier jump
+    jumping.current = true;
+    setActiveSec(id);
+    // land the card just below the pinned chips row, measured, not guessed
+    const bar = document.querySelector<HTMLElement>(".imp-jump");
+    const pinnedTop = bar ? parseFloat(getComputedStyle(bar).top) : NaN;
+    if (bar && Number.isFinite(pinnedTop))
+      el.style.scrollMarginTop = `${pinnedTop + bar.offsetHeight + 20}px`;
+    el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    let wait = 0;
+    let hide = 0;
+    const show = () => {
+      jumping.current = false;
+      window.removeEventListener("scroll", quiet, true);
+      void el.offsetWidth; // lets the same chip restart the flash
+      el.classList.add("imp-flash");
+      hide = window.setTimeout(() => el.classList.remove("imp-flash"), 1200);
+    };
+    // flash only after the page has stopped scrolling
+    const arm = (ms: number) => {
+      window.clearTimeout(wait);
+      wait = window.setTimeout(show, ms);
+    };
+    const quiet = () => arm(150);
+    window.addEventListener("scroll", quiet, true);
+    arm(200); // covers a jump that needs no scrolling
+    flashStop.current = () => {
+      jumping.current = false;
+      window.removeEventListener("scroll", quiet, true);
+      window.clearTimeout(wait);
+      window.clearTimeout(hide);
+      el.classList.remove("imp-flash");
+    };
+  };
+
+  const excTable = (
+    list: TxImportException[],
+    title: string,
+    hint: string,
+    id?: string,
+  ) =>
     list.length > 0 && (
-      <div className="card" style={{ marginBottom: 12 }}>
+      <div id={id} className="card imp-sec" style={{ marginBottom: 12 }}>
         <h3>
           {title} <small>· {hint}</small>
         </h3>
         <div style={{ maxHeight: 280, overflow: "auto" }}>
-          <table className="maptable">
+          <table className="maptable exc-tbl">
             <thead>
               <tr>
-                <th>Type</th>
+                <th>Problem</th>
                 <th>{labels.account_no}</th>
                 <th>{labels.payee}</th>
-                <th>Detail</th>
+                <th>What we found</th>
                 <th>Rows</th>
-                <th>Decision</th>
+                <th>What to do</th>
               </tr>
             </thead>
             <tbody>
@@ -380,9 +494,9 @@ export default function TxImportDialog({
                         value={dec[e.id] ?? ""}
                         onChange={(ev) => setDecision(e.id, ev.target.value)}
                       >
-                        <option value="">Follow the rule</option>
-                        <option value="keep">Keep existing</option>
-                        <option value="update">Update from file</option>
+                        <option value="">Same as above</option>
+                        <option value="keep">Keep what is saved</option>
+                        <option value="update">Use the file's details</option>
                       </select>
                     )}
                     {isAmt(e.kind) && (
@@ -390,9 +504,9 @@ export default function TxImportDialog({
                         value={dec[e.id] ?? ""}
                         onChange={(ev) => setDecision(e.id, ev.target.value)}
                       >
-                        <option value="">Follow the tick</option>
-                        <option value="import">Import</option>
-                        <option value="skip">Skip</option>
+                        <option value="">Same as above</option>
+                        <option value="import">Import this row</option>
+                        <option value="skip">Do not import</option>
                       </select>
                     )}
                     {e.kind === "look_alike" && (
@@ -410,7 +524,7 @@ export default function TxImportDialog({
                         onChange={(ev) => setDecision(e.id, ev.target.value)}
                       >
                         <option value="">Skip these rows until checked</option>
-                        <option value="import">Use as shown</option>
+                        <option value="import">Import as shown</option>
                       </select>
                     )}
                     {e.kind === "file_conflict" && (
@@ -428,7 +542,7 @@ export default function TxImportDialog({
         {list.length > MAX_ROWS && (
           <p className="muted" style={{ marginTop: 6 }}>
             Showing the first {MAX_ROWS} of {num(list.length)}. The rest follow
-            the rules above.
+            the choice above.
           </p>
         )}
       </div>
@@ -547,7 +661,7 @@ export default function TxImportDialog({
               )}
               {matches.length > 0 && (
                 <span className="chip warn">
-                  {num(matches.length)} possible duplicates · check below
+                  {num(matches.length)} repeated rows · check below
                 </span>
               )}
               <span className="chip">{num(an.accounts.new)} new accounts</span>
@@ -562,7 +676,7 @@ export default function TxImportDialog({
               )}
               {an.rejectedCount > 0 && (
                 <span className="chip bad">
-                  {num(an.rejectedCount)} rows rejected
+                  {num(an.rejectedCount)} error rows
                 </span>
               )}
             </div>
@@ -580,17 +694,44 @@ export default function TxImportDialog({
               </div>
             )}
 
-            <div className="card" style={{ marginBottom: 12 }}>
-              <h3>What should happen</h3>
+            {sections.length > 1 && (
+              <nav className="imp-jump" aria-label="Jump to a section">
+                {sections.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className="small"
+                    aria-current={
+                      (activeSec || sections[0].id) === s.id ? "true" : undefined
+                    }
+                    onClick={() => jumpTo(s.id)}
+                  >
+                    {s.label}
+                    {s.n != null && (
+                      <span className="imp-jump-n">{num(s.n)}</span>
+                    )}
+                  </button>
+                ))}
+              </nav>
+            )}
+            <div
+              id="imp-sec-options"
+              className="card imp-sec"
+              style={{ marginBottom: 12 }}
+            >
+              <h3>Before you import</h3>
+              <p className="muted" style={{ margin: "-4px 0 12px" }}>
+                We have chosen the recommended options for you. Change them
+                only if you want.
+                {needsReview &&
+                  " Also tick the box under Repeated rows before you import."}
+              </p>
               {(an.accounts.new > 0 || an.accounts.oneOffExisting > 0) && (
-                <div className="field" style={{ maxWidth: 560 }}>
+                <div className="field imp-q" style={{ maxWidth: 560 }}>
                   <label>
                     {an.accounts.new > 0
-                      ? `New accounts in this file (${num(an.accounts.new)})`
-                      : "Accounts in this file saved earlier as one-off"}
-                    {an.accounts.oneOffExisting > 0
-                      ? ` · ${num(an.accounts.oneOffExisting)} saved earlier as one-off (not in suggestions) follow this choice too`
-                      : ""}
+                      ? `${num(an.accounts.new)} new account${an.accounts.new === 1 ? "" : "s"} in this file. What should we do?`
+                      : `${num(an.accounts.oneOffExisting)} account${an.accounts.oneOffExisting === 1 ? "" : "s"} in this file ${an.accounts.oneOffExisting === 1 ? "was" : "were"} saved before as one-off. What should we do?`}
                   </label>
                   <select
                     value={opt.newAccounts}
@@ -610,14 +751,21 @@ export default function TxImportDialog({
                       or suggestions)
                     </option>
                   </select>
+                  {an.accounts.new > 0 && an.accounts.oneOffExisting > 0 && (
+                    <p className="muted" style={{ margin: "4px 0 0" }}>
+                      {num(an.accounts.oneOffExisting)} more saved before as
+                      one-off also follow this choice.
+                    </p>
+                  )}
                 </div>
               )}
 
               {count.master_diff > 0 && (
-                <div className="field" style={{ maxWidth: 560 }}>
+                <div className="field imp-q" style={{ maxWidth: 560 }}>
                   <label>
-                    Accounts already saved whose details differ in this file (
-                    {num(count.master_diff)}): name, bank, branch or IFSC
+                    {num(count.master_diff)} saved account
+                    {count.master_diff === 1 ? " has" : "s have"} different
+                    details in this file. What should we do?
                   </label>
                   <select
                     value={opt.masterDiff}
@@ -629,15 +777,16 @@ export default function TxImportDialog({
                       })
                     }
                   >
-                    <option value="keep">
-                      Keep the saved details (recommended)
-                    </option>
+                    <option value="keep">Keep what is saved (recommended)</option>
                     <option value="update">
-                      Replace with the file's details (also shows on their older
-                      transactions)
+                      Use the file's details (older transactions change too)
                     </option>
                   </select>
                 </div>
+              )}
+
+              {(count.zero_amount > 0 || count.high_value > 0) && (
+                <p className="imp-q-title">Rows with unusual amount</p>
               )}
 
               {count.zero_amount > 0 && (
@@ -650,7 +799,8 @@ export default function TxImportDialog({
                     checked={kinds.has("zero_amount")}
                     onChange={() => toggleKind("zero_amount")}
                   />{" "}
-                  Import the {num(count.zero_amount)} rows with a zero amount
+                  Also import the {num(count.zero_amount)} row
+                  {count.zero_amount === 1 ? "" : "s"} with a zero amount
                 </label>
               )}
 
@@ -664,7 +814,8 @@ export default function TxImportDialog({
                     checked={kinds.has("high_value")}
                     onChange={() => toggleKind("high_value")}
                   />{" "}
-                  Import the {num(count.high_value)} rows of ₹1 Cr or more
+                  Also import the {num(count.high_value)} row
+                  {count.high_value === 1 ? "" : "s"} of ₹1 Cr or more
                 </label>
               )}
 
@@ -680,6 +831,8 @@ export default function TxImportDialog({
                 )}
             </div>
 
+            {matches.length > 0 && (
+              <div id="imp-sec-matches" className="imp-sec">
             <MatchDecisionCard
               matches={matches}
               defaults={matchDef}
@@ -689,6 +842,8 @@ export default function TxImportDialog({
               labels={labels}
               maxRows={MAX_ROWS}
             />
+              </div>
+            )}
             {needsReview && (
               <label
                 className="check"
@@ -706,16 +861,18 @@ export default function TxImportDialog({
 
             {excTable(
               unvExc,
-              "Long account numbers → Accounts table",
-              "16+ digit numbers Excel may have cut; skipped unless you choose Use as shown",
+              "Account numbers with 16 digits or more",
+              "Excel may have cut these numbers · skipped unless you choose Import as shown",
             )}
 
             {excTable(
               likeExc,
-              "Possible account number typos → Accounts table",
-              "same name and IFSC as an account already saved, under a different account number",
+              "Account numbers that may have a typo",
+              `same name and IFSC as an account in ${masterName}, but a different account number`,
             )}
 
+            {accGroups.length > 0 && (
+              <div id="imp-sec-accounts" className="imp-sec">
             <AccountConflictCard
               items={accGroups.map((g) => ({
                 key: g.no,
@@ -731,22 +888,25 @@ export default function TxImportDialog({
               onDecision={setDecision}
               choices={fc}
               onChoice={setChoice}
-              title="Account details → Accounts table"
-              hint="pick the value to store where the file or master disagree"
+              title={`Accounts with different details (${num(accGroups.length)})`}
+              hint={`choose what to save in ${masterName}`}
               maxItems={MAX_ROWS}
             />
+              </div>
+            )}
 
             {excTable(
               txExc,
-              "Transaction checks → Transactions table",
-              "change a single row here; all others follow the ticks above",
+              "Check these amounts",
+              "zero amount, or ₹1 Cr or more · choose for each row here, or use the boxes above for all",
+              "imp-sec-txchecks",
             )}
 
             {an.rejectedCount > 0 && (
-              <div className="card">
+              <div id="imp-sec-rejected" className="card imp-sec">
                 <h3>
-                  Rejected rows{" "}
-                  <small>· {num(an.rejectedCount)} will not be imported</small>
+                  Error rows ({num(an.rejectedCount)}){" "}
+                  <small>· these will not be imported</small>
                 </h3>
                 <p className="muted">
                   Fix them in Excel and import the file again. Rows already

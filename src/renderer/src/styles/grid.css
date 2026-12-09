@@ -271,6 +271,13 @@
 .dg-rows {
   animation: dg-fade var(--dur-base) var(--ease-out);
 }
+/* new rows fade in; rows that stay slide to their new place */
+.dg-row.dg-enter {
+  animation: dg-fade var(--dur-base) var(--ease-out);
+}
+.dg-scroll .dg-row {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
 @keyframes dg-fade {
   from {
     opacity: 0;

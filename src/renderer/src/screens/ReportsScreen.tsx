@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import type { ReportItemRow, ReportListRow } from "@shared/types";
+import type { Labels, ReportItemRow, ReportListRow } from "@shared/types";
 import { fmtDate, formatPaise, parseDate } from "@shared/format";
 import Icon from "../components/Icon";
 
@@ -9,9 +9,11 @@ const PAGE = 50;
 export default function ReportsScreen({
   refreshKey,
   useCheque,
+  labels,
 }: {
   refreshKey: unknown;
   useCheque: boolean;
+  labels: Labels;
 }) {
   const [q, setQ] = useState("");
   const [from, setFrom] = useState("");
@@ -23,6 +25,9 @@ export default function ReportsScreen({
   const [openId, setOpenId] = useState<number | null>(null);
   const [items, setItems] = useState<ReportItemRow[] | null>(null); // null = loading
   const itemsSeq = useRef(0);
+  // The report whose details are in the page. It stays there until its closing animation ends.
+  const [shownId, setShownId] = useState<number | null>(null);
+  const closing = shownId !== null && openId !== shownId;
 
   function toggle(id: number) {
     if (openId === id) {
@@ -31,6 +36,7 @@ export default function ReportsScreen({
     }
     const my = ++itemsSeq.current;
     setOpenId(id);
+    setShownId(id);
     setItems(null);
     window.api.reports.items(id).then((r) => {
       if (my === itemsSeq.current) setItems(r); // ignore a reply for a row that was closed or replaced
@@ -57,6 +63,7 @@ export default function ReportsScreen({
     const id = ++seq.current;
     setLoading(true);
     setOpenId(null);
+    setShownId(null);
     const t = setTimeout(async () => {
       const p = await query(0);
       if (id !== seq.current) return; // a newer search already replaced this one
@@ -80,24 +87,25 @@ export default function ReportsScreen({
 
   return (
     <>
-      <div className="toolbar">
+      <div className="toolbar tb-grid">
         <h2>Reports</h2>
+        <input
+          type="search"
+          className="search"
+          placeholder="Search reports…"
+          title={
+            useCheque
+              ? "Searches reference, cheque, template and file name"
+              : "Searches reference, template and file name"
+          }
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
         <span className="stat">
           <b>{total.toLocaleString("en-IN")}</b> report
           {total === 1 ? "" : "s"}
           {anyFilter ? " (filtered)" : ""}
         </span>
-        <input
-          type="search"
-          className="search"
-          placeholder={
-            useCheque
-              ? "Search reference, cheque, template or file…"
-              : "Search reference, template or file…"
-          }
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
         <span className="muted">From</span>
         <input
           className="rptdate"
@@ -139,6 +147,15 @@ export default function ReportsScreen({
           </div>
         ) : (
           <table className="pv rpt">
+            <colgroup>
+              <col style={{ width: 130 }} />
+              <col style={{ width: 160 }} />
+              {useCheque && <col style={{ width: 130 }} />}
+              <col style={{ width: 200 }} />
+              <col style={{ width: 120 }} />
+              <col style={{ width: 150 }} />
+              <col />
+            </colgroup>
             <thead>
               <tr>
                 <th>Date</th>
@@ -155,14 +172,19 @@ export default function ReportsScreen({
                 <Fragment key={r.id}>
                   <tr
                     className="rptrow"
-                    onClick={() => toggle(r.id)}
+                    onMouseDown={(e) => {
+                      if (e.detail > 1) e.preventDefault(); // fast clicks must not select a word
+                    }}
+                    onClick={(e) => {
+                      if (e.detail > 1) return; // only the first of fast clicks counts
+                      const s = window.getSelection();
+                      if (s && !s.isCollapsed) return; // the user is copying text, not opening
+                      toggle(r.id);
+                    }}
                     aria-expanded={openId === r.id}
                   >
                     <td>
-                      <Icon
-                        name={openId === r.id ? "up" : "down"}
-                        className="ic-inline rptchev"
-                      />{" "}
+                      <Icon name="down" className="ic-inline rptchev" />{" "}
                       {fmtDate(r.report_date)}
                     </td>
                     <td title={r.ref_no}>
@@ -180,35 +202,71 @@ export default function ReportsScreen({
                       {r.file_name}
                     </td>
                   </tr>
-                  {openId === r.id && (
+                  {shownId === r.id && (
                     <tr className="rptdetail">
                       <td colSpan={useCheque ? 7 : 6}>
-                        {items === null ? (
-                          <span className="muted">Loading…</span>
-                        ) : items.length === 0 ? (
-                          <span className="muted">No transactions</span>
-                        ) : (
-                          <table className="rptitems">
-                            <tbody>
-                              {items.map((it, i) => (
-                                <tr key={it.uid}>
-                                  <td className="n">{i + 1}</td>
-                                  <td>{it.payee}</td>
-                                  <td className="mono">{it.account_no}</td>
-                                  <td>{fmtDate(it.entry_date)}</td>
-                                  <td className="r">
-                                    {formatPaise(it.amount_paise)}
-                                  </td>
-                                  <td>
-                                    {it.deleted && (
-                                      <span className="faint">deleted</span>
-                                    )}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        )}
+                        <div
+                          className={`rptd ${closing ? "out" : "in"}`}
+                          onAnimationEnd={(e) => {
+                            if (e.target === e.currentTarget && closing)
+                              setShownId(null);
+                          }}
+                        >
+                          <div className="rptd-clip">
+                            <div className="rptd-pad">
+                              {items === null ? (
+                                <span className="muted">Loading…</span>
+                              ) : items.length === 0 ? (
+                                <span className="muted">No transactions</span>
+                              ) : (
+                                <table className="rptitems">
+                                  <colgroup>
+                                    <col style={{ width: 48 }} />
+                                    <col />
+                                    <col style={{ width: 180 }} />
+                                    <col style={{ width: 110 }} />
+                                    <col style={{ width: 140 }} />
+                                    <col style={{ width: 90 }} />
+                                  </colgroup>
+                                  <thead>
+                                    <tr>
+                                      <th className="n">No</th>
+                                      <th>{labels.payee}</th>
+                                      <th>{labels.account_no}</th>
+                                      <th>{labels.entry_date}</th>
+                                      <th className="r">
+                                        {labels.amount_paise}
+                                      </th>
+                                      <th />
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {items.map((it, i) => (
+                                      <tr key={it.uid}>
+                                        <td className="n">{i + 1}</td>
+                                        <td>{it.payee}</td>
+                                        <td className="mono">
+                                          {it.account_no}
+                                        </td>
+                                        <td>{fmtDate(it.entry_date)}</td>
+                                        <td className="r">
+                                          {formatPaise(it.amount_paise)}
+                                        </td>
+                                        <td>
+                                          {it.deleted && (
+                                            <span className="faint">
+                                              deleted
+                                            </span>
+                                          )}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              )}
+                            </div>
+                          </div>
+                        </div>
                       </td>
                     </tr>
                   )}

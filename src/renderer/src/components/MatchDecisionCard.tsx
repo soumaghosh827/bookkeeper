@@ -58,21 +58,29 @@ export default function MatchDecisionCard({
   maxRows?: number;
 }) {
   const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState<"rec" | "same" | "separate">("rec");
   if (!matches.length) return null;
 
   const eff = matches.map((m) => effectiveChoice(m, defaults, overrides));
   const tally = { link: 0, new: 0, skip: 0 };
   for (const c of eff) tally[c]++;
   const allRec = matches.every((m, i) => eff[i] === MATCH_RECOMMENDED[m.kind]);
-  const bulk = allRec
+  const noneNew = eff.every((c) => c !== "new");
+  const allNew = eff.every((c) => c === "new");
+  const derived = allRec
     ? "rec"
-    : eff.every((c) => c !== "new")
+    : noneNew
       ? "same"
-      : eff.every((c) => c === "new")
+      : allNew
         ? "separate"
         : "mixed";
+  // keep the person's pick while the rows still agree with it
+  const pickHolds =
+    pick === "rec" ? allRec : pick === "same" ? noneNew : allNew;
+  const bulk = pickHolds ? pick : derived;
 
   const applyBulk = (v: string) => {
+    setPick(v as "rec" | "same" | "separate");
     const kinds = [...new Set(matches.map((m) => m.kind))];
     for (const k of kinds)
       onDefault(
@@ -93,23 +101,23 @@ export default function MatchDecisionCard({
   return (
     <div className="card" style={{ marginBottom: 12 }}>
       <h3>
-        Possible duplicates ({num(matches.length)}){" "}
-        <small>· each row already has a safe default</small>
+        Repeated rows ({num(matches.length)}){" "}
+        <small>· these look the same as rows already saved</small>
       </h3>
       <p className="muted" style={{ margin: "0 0 8px" }}>
-        These rows have the same account, amount and date as another
-        transaction: a saved one, or an earlier row of this file. Review them
-        only if something looks wrong.
+        Each row has the same account, amount and date as a saved transaction
+        or an earlier row in this file. Check them only if something looks
+        wrong.
       </p>
-      <div className="field" style={{ maxWidth: 360 }}>
-        <label>For all these rows</label>
+      <div className="field" style={{ maxWidth: 460 }}>
+        <label>What should we do with these rows?</label>
         <select value={bulk} onChange={(e) => applyBulk(e.target.value)}>
-          <option value="rec">Recommended for each row</option>
-          <option value="same">Same payment for all</option>
-          <option value="separate">Separate payment for all</option>
+          <option value="rec">Use the recommended choice for each row</option>
+          <option value="same">They are the same payments. Do not import</option>
+          <option value="separate">They are new payments. Import all</option>
           {bulk === "mixed" && (
             <option value="mixed" disabled>
-              Mixed (set row by row)
+              Mixed (chosen row by row)
             </option>
           )}
         </select>
@@ -124,7 +132,8 @@ export default function MatchDecisionCard({
         )}
         {tally.new > 0 && (
           <span className="chip warn">
-            {num(tally.new)} imported as separate transactions
+            {num(tally.new)} imported as{" "}
+            {tally.new > 1 ? "separate transactions" : "a separate transaction"}
           </span>
         )}
         {tally.skip > 0 && (
@@ -147,7 +156,7 @@ export default function MatchDecisionCard({
                 <th>{labels.amount_paise}</th>
                 <th>{labels.entry_date}</th>
                 <th>In the file</th>
-                <th>Matches</th>
+                <th>Same as</th>
                 <th>Decision</th>
                 <th>Result</th>
               </tr>
@@ -194,7 +203,7 @@ export default function MatchDecisionCard({
           {matches.length > maxRows && (
             <p className="muted" style={{ marginTop: 6 }}>
               Showing the first {num(maxRows)} of {num(matches.length)}. The
-              rest follow the bulk choice.
+              other rows follow the choice at the top.
             </p>
           )}
         </div>

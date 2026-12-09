@@ -174,3 +174,11 @@ const FAMILY: Record<string, string> = {
 /** Display form of a code, e.g. "A03" -> "ACC-03". Never looks like an Excel cell. */
 export const caseLabel = (code: CaseCode): string =>
   `${FAMILY[code[0]]}-${code.slice(1)}`;
+
+/** Short plain words for each account case. Same words as the Transactions import. */
+export const CASE_SHORT: Partial<Record<CaseCode, string>> = {
+  A01: "Different from saved",
+  A02: "Rows do not agree",
+  A03: "May be a typo",
+  A05: "Long number",
+};

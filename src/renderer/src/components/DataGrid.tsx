@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import GridCell from "./GridCell";
 import Icon from "./Icon";
@@ -47,6 +53,21 @@ export default function DataGrid<T>(p: {
     if (prevLen.current === 0 && p.rows.length > 0) setFresh(true);
     prevLen.current = p.rows.length;
   }, [p.rows.length]);
+  // rows that were not in the list before (filter, sort, reload) fade in instead of popping in
+  const seenKeys = useRef<Set<string>>(new Set());
+  const [entering, setEntering] = useState<Set<string>>(new Set());
+  useLayoutEffect(() => {
+    const now = new Set(p.rows.map(p.rowKey));
+    const before = seenKeys.current;
+    seenKeys.current = now;
+    if (before.size === 0 || now.size === 0) {
+      setEntering(new Set()); // the first load has its own fade
+      return;
+    }
+    const added = new Set<string>();
+    for (const k of now) if (!before.has(k)) added.add(k);
+    setEntering(added);
+  }, [p.rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const head = useRef<HTMLDivElement>(null);
   const last = useRef(-1);
   const rowH = rowHeight();
@@ -215,7 +236,7 @@ export default function DataGrid<T>(p: {
             return (
               <div
                 key={key}
-                className={`dg-row${sel.has(key) ? " sel" : ""} ${p.rowClass?.(r) ?? ""}`}
+                className={`dg-row${sel.has(key) ? " sel" : ""}${entering.has(key) ? " dg-enter" : ""} ${p.rowClass?.(r) ?? ""}`}
                 style={{
                   gridTemplateColumns: tpl,
                   position: "absolute",

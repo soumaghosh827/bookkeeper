@@ -144,6 +144,36 @@ export default function ImportPanel({
         ? `Update ${updateCount} ${updateCount === 1 ? "account" : "accounts"}`
         : `Import ${newCount} new`;
 
+  const actions =
+    step === "map" && info ? (
+      an ? (
+        <>
+          <button onClick={() => setAn(null)}>Back to columns</button>
+          <button
+            className="primary"
+            disabled={busy || (newCount === 0 && updateCount === 0)}
+            onClick={doImport}
+          >
+            {importLabel}
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            onClick={() => {
+              setStep("source");
+              setAn(null);
+            }}
+          >
+            Choose another file
+          </button>
+          <button className="primary" disabled={busy} onClick={check}>
+            Check file
+          </button>
+        </>
+      )
+    ) : null;
+
   return (
     <ImportShell
       title={`Import into ${masterName}`}
@@ -151,6 +181,7 @@ export default function ImportPanel({
       onClose={() => onClose(step === "done")}
       review={!!an}
       error={err}
+      actions={actions}
     >
       {step === "source" && (
         <>
@@ -242,26 +273,7 @@ export default function ImportPanel({
                 custom={info.customFields}
                 allowNew
               />
-              <p
-                style={{
-                  marginTop: 12,
-                  display: "flex",
-                  gap: 8,
-                  alignItems: "center",
-                }}
-              >
-                <button className="primary" disabled={busy} onClick={check}>
-                  Check rows
-                </button>
-                <button
-                  onClick={() => {
-                    setStep("source");
-                    setAn(null);
-                  }}
-                >
-                  Back
-                </button>
-              </p>
+
             </div>
           ) : (
             <div className="imp-line">
@@ -270,8 +282,6 @@ export default function ImportPanel({
                 rows · {mapping.filter(Boolean).length} of {info.headers.length}{" "}
                 columns mapped
               </span>
-              <span className="grow" />
-              <button onClick={() => setAn(null)}>Edit mapping</button>
             </div>
           )}
 
@@ -307,7 +317,10 @@ export default function ImportPanel({
                   {an.existing > an.unchanged && (
                     <label className="acc-ctl">
                       <span>
-                        Already in {masterName}, but the file differs:
+                        {(an.existing - an.unchanged).toLocaleString("en-IN")}{" "}
+                        saved account
+                        {an.existing - an.unchanged === 1 ? " has" : "s have"}{" "}
+                        different details in this file. What should we do?
                       </span>
                       <select
                         value={rule}
@@ -315,24 +328,30 @@ export default function ImportPanel({
                           setRule(e.target.value as "keep" | "update")
                         }
                       >
-                        <option value="keep">Keep saved details</option>
+                        <option value="keep">
+                          Keep what is saved (recommended)
+                        </option>
                         <option value="update">
-                          Replace with the file's details
+                          Use the file's details (older transactions change too)
                         </option>
                       </select>
                     </label>
                   )}
                   {an.similar > 0 && (
                     <label className="acc-ctl">
-                      <span>Looks like existing:</span>
+                      <span>
+                        {an.similar.toLocaleString("en-IN")} new account
+                        {an.similar === 1 ? " looks" : "s look"} like an account
+                        already saved. What should we do?
+                      </span>
                       <select
                         value={simRule}
                         onChange={(e) =>
                           setSimRule(e.target.value as "add" | "skip")
                         }
                       >
-                        <option value="skip">Skip</option>
-                        <option value="add">Add as new</option>
+                        <option value="skip">Skip them (recommended)</option>
+                        <option value="add">Add them as new accounts</option>
                       </select>
                     </label>
                   )}
@@ -340,13 +359,6 @@ export default function ImportPanel({
                   {skipCount > 0 && (
                     <span className="muted">{skipCount} will be skipped</span>
                   )}
-                  <button
-                    className="primary"
-                    disabled={busy || (newCount === 0 && updateCount === 0)}
-                    onClick={doImport}
-                  >
-                    {importLabel}
-                  </button>
                 </div>
               </div>
 
@@ -369,8 +381,8 @@ export default function ImportPanel({
                 onDecision={setDecision}
                 choices={fc}
                 onChoice={setChoice}
-                title="Accounts needing a look"
-                hint="pick the value to store where the file and master disagree"
+                title={`Accounts needing a look (${an.items.length.toLocaleString("en-IN")})`}
+                hint={`choose what to save in ${masterName}`}
               />
 
               {an.invalid.length > 0 && (

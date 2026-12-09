@@ -486,7 +486,7 @@ export function analyze(db: DB, mapping: (string | null)[]): TxImportAnalysis {
         account_no: g.account_no,
         payee: g.values.payee,
         detail:
-          "Has 16 or more digits and Excel may have cut the last ones. Check it against the source.",
+          "Has 16 or more digits. Excel may have cut the last digits. Check it in your Excel file.",
       });
     const cur = g.existingId ? index.byNo.get(g.account_no) : undefined;
     const fields = buildFields(g.seen, g.values, cur);
@@ -555,7 +555,7 @@ export function analyze(db: DB, mapping: (string | null)[]): TxImportAnalysis {
           allRows: [p.n],
           account_no: p.no,
           payee,
-          detail: "Amount is zero",
+          detail: `₹${formatPaise(p.paise)}`,
         });
       } else if (p.paise >= HIGH_VALUE_PAISE) {
         flags.push(`high:${p.n}`);
@@ -565,7 +565,7 @@ export function analyze(db: DB, mapping: (string | null)[]): TxImportAnalysis {
           allRows: [p.n],
           account_no: p.no,
           payee,
-          detail: `High value: ₹${formatPaise(p.paise)}`,
+          detail: `₹${formatPaise(p.paise)}`,
         });
       }
       if (status === "fresh") {

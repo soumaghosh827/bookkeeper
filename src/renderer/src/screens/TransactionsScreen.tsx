@@ -281,11 +281,6 @@ export default function TransactionsScreen({
     <>
       <div className="toolbar tb-grid">
         {!picker && <h2>Transactions</h2>}
-        <span className="stat">
-          <b>{g.total.toLocaleString("en-IN")}</b> transactions · total{" "}
-          <b>₹{formatPaise(g.sumPaise)}</b>
-          {g.hasFilters ? " (filtered)" : ""}
-        </span>
         <input
           type="search"
           className="search"
@@ -293,6 +288,11 @@ export default function TransactionsScreen({
           value={g.q}
           onChange={(e) => g.setQ(e.target.value)}
         />
+        <span className="stat">
+          <b>{g.total.toLocaleString("en-IN")}</b> transactions · total{" "}
+          <b>₹{formatPaise(g.sumPaise)}</b>
+          {g.hasFilters ? " (filtered)" : ""}
+        </span>
         <div style={{ position: "relative" }}>
           <button
             aria-haspopup="true"

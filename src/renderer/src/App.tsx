@@ -113,8 +113,8 @@ export default function App() {
       "entry",
       "master",
       "transactions",
-      "templates",
       "reports",
+      "templates",
       "settings",
     ];
     const f = (e: KeyboardEvent) => {
@@ -239,8 +239,8 @@ export default function App() {
     ["entry", "Entry", "entry"],
     ["master", masterName, "accounts"],
     ["transactions", "Transactions", "transactions"],
-    ["templates", "Templates", "templates"],
     ["reports", "Reports", "reports"],
+    ["templates", "Templates", "templates"],
     ["settings", "Settings", "settings"],
   ];
 
@@ -366,7 +366,7 @@ export default function App() {
           />
         </section>
         <section className="screen" hidden={tab !== "reports"}>
-          <ReportsScreen refreshKey={txV} useCheque={useCheque} />
+          <ReportsScreen refreshKey={txV} useCheque={useCheque} labels={labels} />
         </section>
         {tab === "templates" && (
           <section className="screen">

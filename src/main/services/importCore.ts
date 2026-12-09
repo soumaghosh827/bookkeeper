@@ -422,7 +422,20 @@ export const newGroup = (account_no: string): AccountGroup => ({
   seen: newSeen(),
 });
 
-/** Adds one row to its account's group: the first non-empty value wins, disagreements are recorded. */
+/** The spelling carried by the most rows; on a tie the one seen first (a Map keeps insertion order). */
+function mostUsed(rows: Map<string, number[]>, fallback: string): string {
+  let best = fallback;
+  let max = 0;
+  for (const [value, r] of rows) {
+    if (r.length > max) {
+      best = value;
+      max = r.length;
+    }
+  }
+  return best;
+}
+
+/** Adds one row to its account's group: the most used non-empty value wins (ties: first seen), disagreements are recorded. */
 export function addRowToGroup(
   g: AccountGroup,
   f: AccountFields,
@@ -438,6 +451,7 @@ export function addRowToGroup(
       const msg = `${label}: ${g.values[field]} / ${val}`;
       if (!g.conflicts.includes(msg)) g.conflicts.push(msg);
     }
+    g.values[field] = mostUsed(g.seen[field], g.values[field]);
   }
   if (!g.values.remarks) g.values.remarks = f.remarks;
 }

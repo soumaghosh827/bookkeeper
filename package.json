@@ -1,7 +1,7 @@
 {
   "name": "bookkeeper",
   "productName": "BookKeeper",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Offline bulk transaction entry with Excel and Word output",
   "author": "soumaghosh827",
   "repository": {

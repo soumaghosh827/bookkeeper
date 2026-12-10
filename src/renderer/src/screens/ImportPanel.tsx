@@ -8,11 +8,13 @@ import {
   type MasterAnalysis,
 } from "@shared/types";
 import AccountConflictCard from "../components/AccountConflictCard";
+import { CaseText } from "../components/CaseTag";
 import MappingTable from "../components/MappingTable";
 import SheetPicker from "../components/SheetPicker";
 import AskDialog from "../components/AskDialog";
 import ImportShell from "../components/ImportShell";
 import { useAccountChoices } from "../lib/useAccountChoices";
+import { useJumpBar } from "../lib/useJumpBar";
 
 type Step = "source" | "map" | "done";
 
@@ -144,6 +146,53 @@ export default function ImportPanel({
         ? `Update ${updateCount} ${updateCount === 1 ? "account" : "accounts"}`
         : `Import ${newCount} new`;
 
+  const hasQuestions = !!an && (an.existing > an.unchanged || an.similar > 0);
+  const sections: { id: string; label: string; n?: number }[] = an
+    ? [
+        ...(hasQuestions
+          ? [{ id: "imp-sec-options", label: "Before you import" }]
+          : []),
+        ...(an.items.length > 0
+          ? [
+              {
+                id: "imp-sec-accounts",
+                label: "Check accounts",
+                n: an.items.length,
+              },
+            ]
+          : []),
+        ...(an.invalid.length > 0
+          ? [
+              {
+                id: "imp-sec-invalid",
+                label: "Invalid rows",
+                n: an.invalidCount,
+              },
+            ]
+          : []),
+      ]
+    : [];
+  const { active, jumpTo, navRef } = useJumpBar(sections[0]?.id);
+  const nav =
+    sections.length > 1 ? (
+      <nav ref={navRef} className="imp-jump" aria-label="Jump to a section">
+        {sections.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className="small"
+            aria-current={active === s.id ? "true" : undefined}
+            onClick={() => jumpTo(s.id)}
+          >
+            {s.label}
+            {s.n != null && (
+              <span className="imp-jump-n">{s.n.toLocaleString("en-IN")}</span>
+            )}
+          </button>
+        ))}
+      </nav>
+    ) : null;
+
   const actions =
     step === "map" && info ? (
       an ? (
@@ -179,7 +228,6 @@ export default function ImportPanel({
       title={`Import into ${masterName}`}
       closeLabel={step === "done" ? "Close" : "Cancel"}
       onClose={() => onClose(step === "done")}
-      review={!!an}
       error={err}
       actions={actions}
     >
@@ -287,13 +335,16 @@ export default function ImportPanel({
 
           {an && (
             <div className="imp-review">
-              <div className="imp-bar">
                 <div className="chips">
-                  <span className="chip ok">{an.fresh} new accounts</span>
+                  <span className={an.fresh > 0 ? "chip ok" : "chip"}>
+                    {an.fresh} new {an.fresh === 1 ? "account" : "accounts"}
+                  </span>
                   {an.existing > 0 && (
                     <span className="chip">
-                      {an.existing} already in {masterName} ({an.unchanged} need
-                      no changes)
+                      {an.existing} already in {masterName} ·{" "}
+                      {an.existing > an.unchanged
+                        ? `${an.existing - an.unchanged} need a look`
+                        : "no changes needed"}
                     </span>
                   )}
                   {an.promote > 0 && (
@@ -313,6 +364,10 @@ export default function ImportPanel({
                     </span>
                   )}
                 </div>
+              {nav}
+              {hasQuestions && (
+              <div id="imp-sec-options" className="card imp-sec">
+                <h3>Before you import</h3>
                 <div className="imp-bar-row">
                   {an.existing > an.unchanged && (
                     <label className="acc-ctl">
@@ -361,7 +416,9 @@ export default function ImportPanel({
                   )}
                 </div>
               </div>
+              )}
 
+              <div id="imp-sec-accounts" className="imp-sec">
               <AccountConflictCard
                 items={an.items.map((i) => ({
                   key: i.key,
@@ -381,31 +438,39 @@ export default function ImportPanel({
                 onDecision={setDecision}
                 choices={fc}
                 onChoice={setChoice}
-                title={`Accounts needing a look (${an.items.length.toLocaleString("en-IN")})`}
+                title={`Accounts with different details (${an.items.length.toLocaleString("en-IN")})`}
                 hint={`choose what to save in ${masterName}`}
+                words={{ currentTag: `saved in ${masterName}` }}
               />
+              </div>
 
-              {an.invalid.length > 0 && (
-                <details className="imp-invalid">
-                  <summary>Invalid rows ({an.invalidCount}) · skipped</summary>
-                  <div>
+                            {an.invalid.length > 0 && (
+                <div id="imp-sec-invalid" className="card imp-sec">
+                  <h3>
+                    Invalid rows ({an.invalidCount.toLocaleString("en-IN")}){" "}
+                    <small>· these will not be imported</small>
+                  </h3>
+                  <p className="muted">
+                    Fix them in Excel and import the file again.
+                  </p>
+                  <div
+                    style={{ maxHeight: 240, overflow: "auto", marginTop: 8 }}
+                  >
                     <table className="maptable">
                       <thead>
                         <tr>
                           <th>Row</th>
                           <th>Issue</th>
-                          <th>Beneficiary</th>
-                          <th>Account No</th>
+                          <th>{labels.payee}</th>
+                          <th>{labels.account_no}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {an.invalid.map((p) => (
                           <tr key={p.row}>
                             <td>{p.row}</td>
-                            <td>
-                              <span className="error">
-                                {p.issues.join(", ")}
-                              </span>
+                            <td className="error">
+                              <CaseText text={p.issues.join("; ")} />
                             </td>
                             <td>{p.values.payee}</td>
                             <td className="mono">{p.values.account_no}</td>
@@ -414,7 +479,12 @@ export default function ImportPanel({
                       </tbody>
                     </table>
                   </div>
-                </details>
+                  {an.invalidCount > an.invalid.length && (
+                    <p className="muted" style={{ marginTop: 6 }}>
+                      Showing the first {an.invalid.length}.
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           )}

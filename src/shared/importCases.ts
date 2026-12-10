@@ -175,10 +175,12 @@ const FAMILY: Record<string, string> = {
 export const caseLabel = (code: CaseCode): string =>
   `${FAMILY[code[0]]}-${code.slice(1)}`;
 
-/** Short plain words for each account case. Same words as the Transactions import. */
+/** Short plain words for the account and amount cases. Both import screens use them. */
 export const CASE_SHORT: Partial<Record<CaseCode, string>> = {
   A01: "Different from saved",
   A02: "Rows do not agree",
   A03: "May be a typo",
   A05: "Long number",
+  T06: "Zero amount",
+  T07: "Large amount",
 };

@@ -1373,9 +1373,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-  overflow: auto;
-  max-height: var(--acc-list-h, 60vh);
-  padding-right: var(--sp-1);
 }
 
 /* one account = one bordered block */
@@ -1537,11 +1534,6 @@
   color: var(--text);
 }
 /* ---- import review layout ---- */
-.import.is-review {
-  flex: 1;
-  min-height: 0;
-  max-width: 1100px;
-}
 .imp-line {
   flex: none;
   display: flex;
@@ -1557,27 +1549,9 @@
   flex: 1;
 }
 .imp-review {
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
-}
-.imp-bar {
-  position: sticky;
-  top: calc(
-    var(--imp-toolbar-h) - var(--sp-3)
-  ); /* directly under the pinned title bar */
-  z-index: 5;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-4);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-1);
 }
 .imp-bar-row {
   display: flex;
@@ -1586,22 +1560,11 @@
   gap: var(--sp-3) var(--sp-4);
 }
 .imp-review .acc-card {
-  flex: 1;
-  min-height: 240px;
   margin-bottom: 0;
 }
-.imp-review .acc-list {
-  flex: 1;
-  min-height: 0;
-  max-height: none;
-}
-/* Transactions import is a normal page: it scrolls once, the account list has no scroll of its own */
-.import:not(.is-review) .acc-list {
-  max-height: none;
-  overflow: visible;
-}
+/* both import screens are normal pages: they scroll once, the account list has no scroll of its own */
 /* keep the card heading in view under the pinned title bar while its list scrolls past */
-.import:not(.is-review) .acc-card > h3 {
+.import .acc-card > h3 {
   position: sticky;
   top: calc(var(--imp-toolbar-h) - var(--sp-3));
   z-index: 4; /* under the title bar (6) */
@@ -1648,27 +1611,10 @@
   );
 }
 /* with the jump bar present, the card heading pins under it, not under the title bar */
-.import:not(.is-review) .imp-jump ~ .imp-sec .acc-card > h3 {
+.import .imp-jump ~ .imp-sec .acc-card > h3 {
   top: calc(
     var(--imp-toolbar-h) - var(--sp-3) + var(--imp-jump-h) + var(--sp-2)
   );
-}
-.imp-invalid {
-  flex: none;
-  padding: var(--sp-2) var(--sp-3);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.imp-invalid summary {
-  cursor: pointer;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-.imp-invalid > div {
-  margin-top: var(--sp-2);
-  max-height: 200px;
-  overflow: auto;
 }
 
 /* Templates: the main column scrolls, the Back / Next bar stays at the bottom */

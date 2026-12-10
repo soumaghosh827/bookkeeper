@@ -19,22 +19,17 @@ type Choices = Record<string, Partial<Record<AccField, string>>>;
 
 /** Screen words for the saved-account dropdown and the option lines. Same words on both import screens. */
 export interface CardWords {
-  saved: string; // label of the keep/update dropdown
-  followRule: (rule: string) => string; // first option: do the same as the choice at the top
-  keep: string;
-  update: string;
+  saved: string; // label of the look-alike dropdown
   currentTag: string; // pill on the value that is saved now, e.g. "saved in Master"
   saveRow: string; // label of the summary row
+  noChange: string; // summary row when the saved account stays as it is
 }
 
 const MASTER_WORDS: CardWords = {
   saved: "For this account:",
-  followRule: (rule) =>
-    `Same as above (${rule === "update" ? "use file" : "keep saved"})`,
-  keep: "Keep what is saved",
-  update: "Use the file's details",
   currentTag: "saved",
   saveRow: "We will save:",
+  noChange: "No change. Saved details kept.",
 };
 
 interface Props {
@@ -125,6 +120,14 @@ export default function AccountConflictCard({
           const notes = (g.reasons ?? []).filter(
             (r) => r.code !== "A01" && r.code !== "A02",
           );
+          // for a saved account, only fields whose chosen value differs from what is saved
+          const isSavedAccount =
+            !!g.decisionKey || g.fields.some((f) => !!f.current);
+          const changed = isSavedAccount
+            ? g.fields.filter(
+                (f) => nk(chosenOf(g, f)) !== nk(f.current ?? ""),
+              )
+            : g.fields;
           return (
             <div key={g.key} className="acc-block">
               <div className="acc-head">
@@ -142,21 +145,6 @@ export default function AccountConflictCard({
                     {g.rowCount} {g.rowCount === 1 ? "row" : "rows"}
                   </span>
                 </div>
-                {g.decisionKey && (
-                  <label className="acc-ctl">
-                    <span>{w.saved}</span>
-                    <select
-                      value={decisions[g.decisionKey] ?? ""}
-                      onChange={(ev) =>
-                        onDecision(g.decisionKey!, ev.target.value)
-                      }
-                    >
-                      <option value="">{w.followRule(rule)}</option>
-                      <option value="keep">{w.keep}</option>
-                      <option value="update">{w.update}</option>
-                    </select>
-                  </label>
-                )}
                 {g.unverifiedKey && (
                   <label className="acc-ctl">
                     <span>Long number:</span>
@@ -240,8 +228,12 @@ export default function AccountConflictCard({
               ))}
               {g.fields.length > 0 && (
                 <div className="acc-save">
-                  <span>{w.saveRow}</span>
-                  {g.fields.map((f) => (
+                  {changed.length === 0 ? (
+                    <span className="muted">{w.noChange}</span>
+                  ) : (
+                    <span>{w.saveRow}</span>
+                  )}
+                  {changed.map((f) => (
                     <span key={f.field} className="acc-save-item">
                       <span className="muted">{f.label}</span>
                       <b>{chosenOf(g, f) || "(empty)"}</b>

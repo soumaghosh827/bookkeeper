@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   AccField,
   ColumnMapping,
@@ -14,10 +14,11 @@ import type {
   TxMatchKind,
 } from "@shared/types";
 import ImportShell from "../components/ImportShell";
-import CaseTag from "../components/CaseTag";
-import type { CaseCode } from "@shared/importCases";
+import CaseTag, { CaseText } from "../components/CaseTag";
+import { CASE_SHORT, type CaseCode } from "@shared/importCases";
 import AskDialog from "@/components/AskDialog";
 import AccountConflictCard from "../components/AccountConflictCard";
+import { useJumpBar } from "../lib/useJumpBar";
 import MappingTable from "../components/MappingTable";
 import SheetPicker from "../components/SheetPicker";
 import MatchDecisionCard, {
@@ -54,14 +55,6 @@ const CORE = [
   "notes",
 ] as const;
 const REQUIRED = ["payee", "account_no", "amount_paise"] as const;
-const KIND_LABEL: Record<Kind, string> = {
-  master_diff: "Different from saved",
-  file_conflict: "Rows do not agree",
-  zero_amount: "Zero amount",
-  high_value: "Large amount",
-  look_alike: "May be a typo",
-  unverified_no: "Long number",
-};
 const KIND_CODE: Record<Kind, CaseCode> = {
   master_diff: "A01",
   file_conflict: "A02",
@@ -99,34 +92,6 @@ export default function TxImportDialog({
   const [reviewed, setReviewed] = useState(false);
   const [showRejected, setShowRejected] = useState(false);
   const [busy, setBusy] = useState(false);
-  const flashStop = useRef<() => void>();
-  useEffect(() => () => flashStop.current?.(), []);
-  const [activeSec, setActiveSec] = useState("");
-  const jumping = useRef(false); // while a chip click scrolls, the click decides
-  useEffect(() => {
-    let raf = 0;
-    const update = (e: Event) => {
-      if (jumping.current) return;
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const secs = [...document.querySelectorAll<HTMLElement>(".imp-sec[id]")];
-        if (!secs.length) return;
-        const bar = document.querySelector(".imp-jump");
-        const line = (bar?.getBoundingClientRect().bottom ?? 0) + 24;
-        const t = e.target as HTMLElement;
-        const atEnd =
-          !!t.scrollHeight && t.scrollTop + t.clientHeight >= t.scrollHeight - 2;
-        let cur = secs[0];
-        for (const s of secs) if (s.getBoundingClientRect().top <= line) cur = s;
-        setActiveSec((atEnd ? secs[secs.length - 1] : cur).id);
-      });
-    };
-    window.addEventListener("scroll", update, true);
-    return () => {
-      window.removeEventListener("scroll", update, true);
-      cancelAnimationFrame(raf);
-    };
-  }, []);
   const [repeat, setRepeat] = useState<TxImportFileInfo | null>(null); // a file imported before, waiting for the person's choice
   const [err, setErr] = useState("");
   const [result, setResult] = useState<TxImportResult | null>(null);
@@ -411,44 +376,8 @@ export default function TxImportDialog({
           : []),
       ]
     : [];
-  const jumpTo = (id: string) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    flashStop.current?.(); // clears any earlier jump
-    jumping.current = true;
-    setActiveSec(id);
-    // land the card just below the pinned chips row, measured, not guessed
-    const bar = document.querySelector<HTMLElement>(".imp-jump");
-    const pinnedTop = bar ? parseFloat(getComputedStyle(bar).top) : NaN;
-    if (bar && Number.isFinite(pinnedTop))
-      el.style.scrollMarginTop = `${pinnedTop + bar.offsetHeight + 20}px`;
-    el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
-    let wait = 0;
-    let hide = 0;
-    const show = () => {
-      jumping.current = false;
-      window.removeEventListener("scroll", quiet, true);
-      void el.offsetWidth; // lets the same chip restart the flash
-      el.classList.add("imp-flash");
-      hide = window.setTimeout(() => el.classList.remove("imp-flash"), 1200);
-    };
-    // flash only after the page has stopped scrolling
-    const arm = (ms: number) => {
-      window.clearTimeout(wait);
-      wait = window.setTimeout(show, ms);
-    };
-    const quiet = () => arm(150);
-    window.addEventListener("scroll", quiet, true);
-    arm(200); // covers a jump that needs no scrolling
-    flashStop.current = () => {
-      jumping.current = false;
-      window.removeEventListener("scroll", quiet, true);
-      window.clearTimeout(wait);
-      window.clearTimeout(hide);
-      el.classList.remove("imp-flash");
-    };
-  };
+
+  const { active, jumpTo, navRef } = useJumpBar(sections[0]?.id);
 
   const excTable = (
     list: TxImportException[],
@@ -477,7 +406,8 @@ export default function TxImportDialog({
               {list.slice(0, MAX_ROWS).map((e) => (
                 <tr key={e.id}>
                   <td>
-                    <CaseTag code={KIND_CODE[e.kind]} /> {KIND_LABEL[e.kind]}
+                    <CaseTag code={KIND_CODE[e.kind]} />{" "}
+                    {CASE_SHORT[KIND_CODE[e.kind]]}
                   </td>
                   <td className="mono">{e.account_no}</td>
                   <td>{e.payee}</td>
@@ -695,15 +625,17 @@ export default function TxImportDialog({
             )}
 
             {sections.length > 1 && (
-              <nav className="imp-jump" aria-label="Jump to a section">
+              <nav
+                ref={navRef}
+                className="imp-jump"
+                aria-label="Jump to a section"
+              >
                 {sections.map((s) => (
                   <button
                     key={s.id}
                     type="button"
                     className="small"
-                    aria-current={
-                      (activeSec || sections[0].id) === s.id ? "true" : undefined
-                    }
+                    aria-current={active === s.id ? "true" : undefined}
                     onClick={() => jumpTo(s.id)}
                   >
                     {s.label}
@@ -891,6 +823,7 @@ export default function TxImportDialog({
               title={`Accounts with different details (${num(accGroups.length)})`}
               hint={`choose what to save in ${masterName}`}
               maxItems={MAX_ROWS}
+              words={{ currentTag: `saved in ${masterName}` }}
             />
               </div>
             )}
@@ -935,7 +868,9 @@ export default function TxImportDialog({
                         {an.rejected.map((r) => (
                           <tr key={r.row}>
                             <td>{r.row}</td>
-                            <td className="error">{r.reason}</td>
+                            <td className="error">
+                              <CaseText text={r.reason} />
+                            </td>
                             <td>{r.values.payee}</td>
                             <td className="mono">{r.values.account_no}</td>
                           </tr>
